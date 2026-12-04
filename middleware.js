@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyTokenEdge } from "@/middleware/verifyEdge";
 import { getToken } from "next-auth/jwt";
-import { normalizeRole } from "@/app/lib/roleUtils";
+import { normalizeRole, dashboardPathForRole } from "@/app/lib/roleUtils";
 
 export async function middleware(req) {
   const { pathname } = req.nextUrl;
@@ -46,13 +46,9 @@ export async function middleware(req) {
     return NextResponse.next();
   }
 
-  // Require login for individual babysitter profiles
+  // Cleaning profiles are public; the profile API controls which fields are public.
   if (pathname.startsWith("/babysitters/")) {
-    if (!user) {
-      const loginUrl = new URL("/login", req.url);
-      loginUrl.searchParams.set("redirect", pathname);
-      return NextResponse.redirect(loginUrl);
-    }
+    if (!user) return NextResponse.next();
     // Only allow parents to view babysitter profiles
     if (user.role !== "parent") {
       return NextResponse.redirect(new URL("/", req.url));
@@ -68,12 +64,23 @@ export async function middleware(req) {
 
   if (pathname.startsWith("/dashboard/admin")) {
     if (user?.role !== "admin") {
-      const redirectUrl =
-        user.role === "babysitter"
-          ? "/dashboard/babySitter"
-          : "/dashboard/parent";
-      return NextResponse.redirect(new URL(redirectUrl, req.url));
+      return NextResponse.redirect(new URL(dashboardPathForRole(user.role), req.url));
     }
+  }
+
+  // Builder / labourer dashboards: only their own role may enter, and they
+  // are kept out of the parent / provider dashboards.
+  const labourDashboards = { "/dashboard/builder": "builder", "/dashboard/labourer": "labourer" };
+  for (const [prefix, role] of Object.entries(labourDashboards)) {
+    if (pathname.startsWith(prefix) && user?.role !== role) {
+      return NextResponse.redirect(new URL(dashboardPathForRole(user?.role), req.url));
+    }
+  }
+  if (
+    ["builder", "labourer"].includes(user?.role) &&
+    (pathname.startsWith("/dashboard/parent") || pathname.startsWith("/dashboard/babySitter"))
+  ) {
+    return NextResponse.redirect(new URL(dashboardPathForRole(user.role), req.url));
   }
 
   if (pathname.startsWith("/dashboard/parent")) {

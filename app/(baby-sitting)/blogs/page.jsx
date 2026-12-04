@@ -28,26 +28,41 @@ const INITIAL_VISIBLE_COUNT = 6;
 export default function BlogsPage() {
   const [blogs, setBlogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 35000);
+
     async function loadBlogs() {
       try {
         setLoading(true);
-        const res = await fetch("/api/blogs");
+        setError("");
+        const res = await fetch("/api/blogs", { signal: controller.signal });
+        if (!res.ok) throw new Error(`Server error: ${res.status}`);
         const data = await res.json();
         if (data.success) {
           setBlogs(data.blogs || []);
+        } else {
+          throw new Error(data.message || "Could not load articles");
         }
       } catch (err) {
+        if (err.name === "AbortError") {
+          setError("Articles are taking too long to load. Please refresh the page.");
+        } else {
+          setError("Unable to load articles right now. Please try again.");
+        }
         console.error("Failed to load blogs:", err);
       } finally {
+        clearTimeout(timeout);
         setLoading(false);
       }
     }
     loadBlogs();
+    return () => { controller.abort(); clearTimeout(timeout); };
   }, []);
 
   // Reset pagination count when search or category changes
@@ -148,6 +163,19 @@ export default function BlogsPage() {
           <div className="py-20 text-center text-gray-500">
             <Loader2 className="w-10 h-10 animate-spin mx-auto text-[#03914a] mb-3" />
             <p className="text-base font-medium">Fetching latest articles...</p>
+          </div>
+        ) : error ? (
+          /* Error / Timeout State */
+          <div className="bg-white rounded-3xl p-8 sm:p-12 text-center max-w-lg mx-auto border border-gray-200 shadow-xs my-8">
+            <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+            <h3 className="text-xl font-bold text-gray-800">Could not load articles</h3>
+            <p className="text-sm text-gray-500 mt-2">{error}</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="mt-6 px-6 py-2.5 bg-[#03914a] text-white text-xs font-semibold rounded-xl hover:bg-[#02753b] transition-colors cursor-pointer"
+            >
+              Refresh Page
+            </button>
           </div>
         ) : filteredBlogs.length === 0 ? (
           /* Empty Search / Filter State */

@@ -117,19 +117,19 @@ const SearchBabySitter = ({ category = "babysitting" }) => {
   };
 
   const handleBabysitterClick = (id) => {
-    if (!isLoggedIn) {
+    if (!isLoggedIn && category !== "cleaning") {
       toast.error("Please login to view babysitter details");
-      router.push(`/login?redirect=${encodeURIComponent(`/babysitters/${id}`)}`);
+      router.push(`/login?redirect=${encodeURIComponent(`/babysitters/${id}?category=${category}`)}`);
       return;
     }
-    router.push(`/babysitters/${id}`);
+    router.push(`/babysitters/${id}?category=${category}`);
   };
 
   return (
     <section className="py-5">
       <div className="container">
         <h2 className="font-poppins text-3xl font-semibold capitalize text-gray-500 mb-5">
-          Find {category === "babysitting" ? "babysitters" : category === "cleaning" ? "cleaners" : "cooks and chefs"}
+          Find {category === "babysitting" ? "babysitters" : category === "cleaning" ? "commercial cleaners" : "cooks and chefs"}
         </h2>
 
         <div className="flex flex-col lg:flex-row gap-6">
@@ -253,21 +253,21 @@ const SearchBabySitter = ({ category = "babysitting" }) => {
                         />
                       </div>
 
-                      <Rate allowHalf defaultValue={5} />
+                      {category === "cleaning" ? (item.reviewCount ? <Rate allowHalf disabled value={item.averageRating} /> : <p className="mb-2 text-xs text-gray-500">No reviews yet</p>) : <Rate allowHalf defaultValue={5} />}
 
                       <h2 className="select-none font-poppins text-lg font-semibold text-gray-500">
-                        {item.fullName}
+                        {item.companyName || item.fullName}
                       </h2>
 
                       <div className="mt-5 flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <TbCurrentLocation />
-                          <p>Post Code: {item.zipCode}</p>
+                          <p>Postcode: {item.zipCode}</p>
                         </div>
 
-                        {item.hourlyRate && (
+                        {(item.hourlyRate || category === "cleaning") && (
                           <p className="text-brandColor font-semibold">
-                            £{item.hourlyRate}/hr
+                            {item.hourlyRate ? `£${item.hourlyRate}/hr` : "Quote on request"}
                           </p>
                         )}
                       </div>

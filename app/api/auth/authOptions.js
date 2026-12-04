@@ -2,6 +2,8 @@ import { connectDB } from "@/config/db";
 import parentSchema from "@/models/parentSchema";
 import BabySitterRegistration from "@/models/BabySitterRegistrationSchema";
 import adminSchema from "@/models/adminSchema";
+import Builder from "@/models/builderSchema";
+import Labourer from "@/models/labourerSchema";
 import GoogleProvider from "next-auth/providers/google";
 import { resolveAuthAccount } from "@/app/lib/authAccountResolver";
 
@@ -21,15 +23,22 @@ export const authOptions = {
       try {
         if (account.provider === "google") {
           await connectDB();
-          const [existingParent, existingSitter, existingAdmin] =
+          const email = String(user.email || "").toLowerCase();
+          const [existingParent, existingSitter, existingAdmin, existingBuilder, existingLabourer] =
             await Promise.all([
               parentSchema.findOne({ email: user.email }),
               BabySitterRegistration.findOne({ email: user.email }),
               adminSchema.findOne({ email: user.email }),
+              Builder.findOne({ email }),
+              Labourer.findOne({ email }),
             ]);
 
+          if (existingBuilder?.status === "suspended" || existingLabourer?.status === "suspended") {
+            return false;
+          }
+
           // If there's already an account, allow sign-in without creating a duplicate
-          if (!existingParent && !existingSitter && !existingAdmin) {
+          if (!existingParent && !existingSitter && !existingAdmin && !existingBuilder && !existingLabourer) {
             await parentSchema.create({
               fullName: user.name,
               email: user.email,
@@ -53,15 +62,20 @@ export const authOptions = {
     async jwt({ token, user, account }) {
       if (account && user) {
         await connectDB();
-        const [dbParent, dbSitter, dbAdmin] = await Promise.all([
+        const lowerEmail = String(token.email || "").toLowerCase();
+        const [dbParent, dbSitter, dbAdmin, dbBuilder, dbLabourer] = await Promise.all([
           parentSchema.findOne({ email: token.email }),
           BabySitterRegistration.findOne({ email: token.email }),
           adminSchema.findOne({ email: token.email }),
+          Builder.findOne({ email: lowerEmail }),
+          Labourer.findOne({ email: lowerEmail }),
         ]);
         const { account: dbUser, role } = resolveAuthAccount({
           parent: dbParent,
           sitter: dbSitter,
           admin: dbAdmin,
+          builder: dbBuilder,
+          labourer: dbLabourer,
           email: token.email,
         });
         token.role = role;

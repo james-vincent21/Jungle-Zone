@@ -1,6 +1,7 @@
 import { connectDB } from "@/config/db";
 import BabySitterRegistration from "@/models/BabySitterRegistrationSchema";
 import { verifyAdmin } from "../auth";
+import { notifyAdminsPending, notifyUser } from "@/app/lib/realtime";
 import { sendEmail } from "@/app/lib/mailer";
 import { sitterApprovedEmail, sitterRejectedEmail } from "@/app/lib/emailTemplates";
 
@@ -92,6 +93,8 @@ export async function POST(req) {
       } catch (mailErr) {
         console.error("Failed to send approval email:", mailErr);
       }
+      notifyAdminsPending();
+      notifyUser(updated._id, { type: "success", title: "Your account is approved", message: "Your profile is now visible to clients.", link: "/dashboard/babySitter" });
       return Response.json({ message: "Babysitter approved", data: updated });
     }
 
@@ -110,6 +113,8 @@ export async function POST(req) {
         console.error("Failed to send rejection email:", mailErr);
       }
       const deleted = await BabySitterRegistration.findByIdAndDelete(babysitterId);
+      notifyAdminsPending();
+      notifyUser(babysitterId, { type: "error", title: "Your account was not approved", message: "Please check your email for details." });
       return Response.json({ message: "Babysitter rejected" });
     }
 

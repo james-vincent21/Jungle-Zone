@@ -24,8 +24,14 @@ export const AuthProvider = ({ children }) => {
     const parentData = localStorage.getItem("parent");
     const sitterData = localStorage.getItem("sitter");
     const adminData = localStorage.getItem("admin");
+    const builderData = localStorage.getItem("builder");
+    const labourerData = localStorage.getItem("labourer");
 
-    if (parentData) {
+    if (builderData) {
+      setLocalUser(JSON.parse(builderData));
+    } else if (labourerData) {
+      setLocalUser(JSON.parse(labourerData));
+    } else if (parentData) {
       setLocalUser(JSON.parse(parentData));
     } else if (sitterData) {
       setLocalUser(JSON.parse(sitterData));
@@ -61,9 +67,12 @@ export const AuthProvider = ({ children }) => {
         admin: "/api/admin/profile",
         sitter: "/api/babysitters/profile",
         parent: "/api/parent/profile",
+        builder: "/api/labour/me",
+        labourer: "/api/labour/me",
       };
 
       const endpoint = endpoints[role];
+      if (!endpoint) return;
       const res = await fetch(endpoint);
 
       const data = await res.json();
@@ -144,6 +153,8 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("parent");
     localStorage.removeItem("sitter");
     localStorage.removeItem("admin");
+    localStorage.removeItem("builder");
+    localStorage.removeItem("labourer");
     if (typeof window !== "undefined") {
       sessionStorage.removeItem("loginTracked");
     }

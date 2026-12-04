@@ -51,7 +51,7 @@ const AvailabilityStep = ({ onNext, onBack, formData, updateFormData }) => {
   const hasSelectedAvailability = Object.values(availability).some((slots) => slots && slots.length > 0);
 
   const handleNext = () => {
-    if (!hasSelectedAvailability) return;
+    if (!hasSelectedAvailability && formData.serviceCategory !== "cleaning") return;
     const availabilityArray = Object.entries(availability).map(
       ([day, slots]) => ({
         day,
@@ -122,7 +122,7 @@ const AvailabilityStep = ({ onNext, onBack, formData, updateFormData }) => {
             <div className="step-fade mb-8">
               <p className="text-center text-sm text-gray-500 sm:text-base">
                 Choose the days and time slots when you are usually available
-                for babysitting.
+                {formData.serviceCategory === "cleaning" ? "for cleaning work." : "for babysitting."}
               </p>
             </div>
 
@@ -212,7 +212,7 @@ const AvailabilityStep = ({ onNext, onBack, formData, updateFormData }) => {
                 type="primary"
                 size="large"
                 onClick={handleNext}
-                disabled={!hasSelectedAvailability}
+                disabled={!hasSelectedAvailability && formData.serviceCategory !== "cleaning"}
                 className="flex items-center gap-2 rounded py-2 px-6 hover:bg-brandColor hover:text-white duration-200 cursor-pointer disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
               >
                 Next

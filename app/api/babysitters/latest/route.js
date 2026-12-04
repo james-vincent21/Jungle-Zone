@@ -1,5 +1,8 @@
 import { connectDB } from "@/config/db";
 import BabySitterRegistration from "@/models/BabySitterRegistrationSchema";
+import Parent from "@/models/parentSchema";
+import { getAuthenticatedUser } from "@/middleware/auth";
+import { offersCategoryFilter, viewAsCategory } from "@/app/lib/providerServices";
 
 export async function GET(req) {
   try {
@@ -14,12 +17,15 @@ export async function GET(req) {
       return Response.json({ error: "Invalid service category" }, { status: 400 });
     }
 
-    const filter = {
-      isApproved: true,
-      $or: serviceCategory === "babysitting"
-        ? [{ serviceCategory }, { serviceCategory: { $exists: false } }]
-        : [{ serviceCategory }],
-    };
+    const filter = offersCategoryFilter(serviceCategory);
+
+    if (serviceCategory === "cleaning") {
+      const auth = await getAuthenticatedUser();
+      if (auth?.role === "parent" && auth.id) {
+        const client = await Parent.findById(auth.id).select("blockedProviders").lean();
+        if (client?.blockedProviders?.length) filter._id = { $nin: client.blockedProviders };
+      }
+    }
 
     if (zipCode) {
       const normalizedZipCode = zipCode.replace(/\s+/g, "").trim();
@@ -41,10 +47,11 @@ export async function GET(req) {
     }
 
     const data = await BabySitterRegistration.find(filter)
-      .select("fullName profilePhoto zipCode hourlyRate location")
+      .select("fullName companyName profilePhoto zipCode hourlyRate location serviceCategory isApproved additionalServices")
       .limit(limit)
       .sort({ createdAt: -1 })
-      .lean();
+      .lean()
+      .then((rows) => rows.map((row) => viewAsCategory(row, serviceCategory)));
 
     return Response.json(
       {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import logo from "../../../../public/img/logo.png";
-import loginImage from "../../../../public/img/loginImage.png";
+import ServiceShowcase from "@/app/components/common/ServiceShowcase";
 import Image from "next/image";
 import { signIn } from "next-auth/react";
 
@@ -86,6 +86,13 @@ const LoginContent = () => {
             redirectUrl = "/dashboard/admin";
           } else if (role === "parent") {
             redirectUrl = "/dashboard/parent";
+          } else if (role === "builder") {
+            redirectUrl = paramRedirect?.startsWith("/labour") && !data.pendingApproval ? paramRedirect : "/dashboard/builder";
+          } else if (role === "labourer") {
+            redirectUrl = "/dashboard/labourer";
+          }
+          if (["builder", "labourer"].includes(role) && data.pendingApproval) {
+            toast.info("You're logged in. Your account is waiting for admin approval.");
           }
         }
 
@@ -116,12 +123,7 @@ const LoginContent = () => {
             data-aos="fade-right"
             data-aos-delay="100"
           >
-            <Image
-              className="h-auto max-w-100"
-              src={loginImage}
-              alt="login image"
-              priority
-            />
+            <ServiceShowcase className="w-full max-w-150" />
           </div>
 
           {/* -------- login form  */}

@@ -11,9 +11,15 @@ export async function POST(req) {
     const { fullName, email, password, postCode } = await req.json();
     const normalizedEmail = email?.trim().toLowerCase();
 
-    if (!fullName || !normalizedEmail || !password || !postCode) {
+    const missing = [];
+    if (!fullName?.trim()) missing.push("Full name");
+    if (!normalizedEmail) missing.push("Email address");
+    if (!password) missing.push("Password");
+    if (!postCode?.trim()) missing.push("Post code");
+
+    if (missing.length > 0) {
       return NextResponse.json(
-        { message: "All fields required" },
+        { message: `Missing required field${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}` },
         { status: 400 },
       );
     }

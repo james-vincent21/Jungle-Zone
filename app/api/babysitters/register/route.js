@@ -10,6 +10,7 @@ import { otpEmail } from "@/app/lib/emailTemplates";
 import { generateOtp, OTP_EXPIRY_MINUTES } from "@/app/lib/otp";
 import { saveProfilePhoto } from "@/app/lib/imageUpload";
 import { getProviderCategoryOptions } from "@/app/lib/providerCategoryOptions";
+import { notifyAdminsPending } from "@/app/lib/realtime";
 
 export const runtime = "nodejs";
 
@@ -31,9 +32,18 @@ export async function POST(req) {
 
     const mockRes = {};
 
-    await runMiddleware(mockReq, mockRes, upload.single("profilePhoto"));
+    await runMiddleware(
+      mockReq,
+      mockRes,
+      upload.fields([
+        { name: "profilePhoto", maxCount: 1 },
+        { name: "workPhotos", maxCount: 10 },
+      ])
+    );
 
-    if (!mockReq.file) {
+    const profileFile = mockReq.files?.["profilePhoto"]?.[0] || mockReq.file;
+
+    if (!profileFile) {
       return NextResponse.json(
         { error: "Profile photo is required" },
         { status: 400 },
@@ -42,6 +52,9 @@ export async function POST(req) {
 
     const {
       fullName,
+      companyName = "",
+      teamSize,
+      serviceRadiusMiles,
       serviceCategory = "babysitting",
       email,
       phoneNumber,
@@ -81,18 +94,19 @@ export async function POST(req) {
       return NextResponse.json({ error: "Please confirm all required service declarations" }, { status: 400 });
     }
 
-    if (
-      !fullName ||
-      !email ||
-      !phoneNumber ||
-      !password ||
-      !(age || dateOfBirth) ||
-      !gender ||
-      !location ||
-      !zipCode
-    ) {
+    const missingFields = [];
+    if (!fullName?.trim()) missingFields.push("Full name");
+    if (!email?.trim()) missingFields.push("Email address");
+    if (!phoneNumber?.trim()) missingFields.push("Phone number");
+    if (!password) missingFields.push("Password");
+    if (serviceCategory !== "cleaning" && !dateOfBirth && !age) missingFields.push("Date of birth");
+    if (serviceCategory !== "cleaning" && !gender) missingFields.push("Gender");
+    if (!location?.trim()) missingFields.push("Location");
+    if (!zipCode?.trim()) missingFields.push("Post code");
+
+    if (missingFields.length > 0) {
       return NextResponse.json(
-        { error: "All required fields must be provided" },
+        { error: `Missing required field${missingFields.length > 1 ? "s" : ""}: ${missingFields.join(", ")}` },
         { status: 400 },
       );
     }
@@ -129,6 +143,14 @@ export async function POST(req) {
       );
     }
 
+    if (serviceCategory === "cleaning") {
+      const parsedTeamSize = teamSize ? Number(teamSize) : null;
+      const parsedRadius = serviceRadiusMiles ? Number(serviceRadiusMiles) : null;
+      if ((parsedTeamSize !== null && (!Number.isInteger(parsedTeamSize) || parsedTeamSize < 1 || parsedTeamSize > 500)) || (parsedRadius !== null && (!Number.isFinite(parsedRadius) || parsedRadius < 0 || parsedRadius > 200))) {
+        return NextResponse.json({ error: "Enter a valid team size and service radius" }, { status: 400 });
+      }
+    }
+
     // Date of Birth / Age validation
     let parsedAge = age ? Number(age) : null;
     let parsedDob = null;
@@ -143,7 +165,7 @@ export async function POST(req) {
       const diffMs = Date.now() - parsedDob.getTime();
       parsedAge = Math.floor(diffMs / (365.25 * 24 * 60 * 60 * 1000));
     }
-    if (isNaN(parsedAge) || parsedAge < 18 || parsedAge > 100) {
+    if (serviceCategory !== "cleaning" && (isNaN(parsedAge) || parsedAge < 18 || parsedAge > 100)) {
       return NextResponse.json(
         { error: "You must be between 18 and 100 years old" },
         { status: 400 },
@@ -240,17 +262,29 @@ export async function POST(req) {
 
     // Save picture (Cloudinary in production, local disk in dev)
     const picturePath = await saveProfilePhoto(
-      mockReq.file,
+      profileFile,
       "babySitterWebsite/sitter"
     );
+
+    // Save past work photos if provided
+    const uploadedWorkPhotos = [];
+    const workPhotoFiles = mockReq.files?.["workPhotos"] || [];
+    for (const file of workPhotoFiles) {
+      const url = await saveProfilePhoto(file, "babySitterWebsite/workPhotos");
+      if (url && url !== "/default-avatar.png") uploadedWorkPhotos.push(url);
+    }
 
     const newBabysitter = new BabySitterRegistration({
       serviceCategory,
       fullName,
+      companyName: serviceCategory === "cleaning" ? String(companyName).trim().slice(0, 120) : "",
+      teamSize: serviceCategory === "cleaning" && teamSize ? Number(teamSize) : null,
+      serviceRadiusMiles: serviceCategory === "cleaning" && serviceRadiusMiles !== "" ? Number(serviceRadiusMiles) : null,
       email: normalizedEmail,
       phoneNumber,
       password: hashedPassword,
       profilePhoto: picturePath,
+      workPhotos: uploadedWorkPhotos,
       age: parsedAge,
       dateOfBirth: parsedDob,
       gender,
@@ -311,15 +345,20 @@ export async function POST(req) {
               .map((p) => p.trim())
               .filter(Boolean)
           : [],
-      subscription: "trial",
-      subscriptionStart: new Date(),
-      subscriptionExpiry: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000),
+      subscription: serviceCategory === "cleaning" ? "free" : "trial",
+      subscriptionStart: serviceCategory === "cleaning" ? null : new Date(),
+      subscriptionExpiry: serviceCategory === "cleaning" ? null : new Date(Date.now() + 60 * 24 * 60 * 60 * 1000),
       isVerified: false,
       otp: generateOtp(),
       otpExpires: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
     });
 
     const savedData = await newBabysitter.save();
+    notifyAdminsPending({
+      title: `New ${({ cleaning: "cleaner", cooking: "cook" })[savedData.serviceCategory] || "babysitter"} waiting for approval`,
+      message: savedData.fullName,
+      link: "/dashboard/admin?tab=pending",
+    });
 
     let emailSent = true;
     try {

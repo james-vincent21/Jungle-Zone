@@ -85,3 +85,24 @@ body {
     transform: translateY(0);
   }
 }
+
+/* Login / sign-up service showcase */
+@keyframes jzFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes jzKenBurns {
+  from { transform: scale(1.12); }
+  to { transform: scale(1); }
+}
+@keyframes jzOrbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes jzProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jz-motion, .jz-motion * { animation: none !important; transition: none !important; }
+}

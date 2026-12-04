@@ -6,6 +6,17 @@ import { FiArrowRight, FiImage } from "react-icons/fi";
 import gsap from "gsap";
 import { compressImageFile } from "@/app/lib/imageUtils";
 
+const getDobError = (value) => {
+  if (!value) return "";
+  const dob = new Date(value);
+  if (isNaN(dob.getTime())) return "Invalid date of birth";
+  const diffMs = Date.now() - dob.getTime();
+  const age = Math.floor(diffMs / (365.25 * 24 * 60 * 60 * 1000));
+  if (age < 18) return "You must be at least 18 years old";
+  if (age > 100) return "Please enter a valid date of birth";
+  return "";
+};
+
 const BasicAccountStep = ({ onNext, onBack, formData, updateFormData }) => {
   const sectionRef = useRef(null);
   const [imageUrl, setImageUrl] = useState("");
@@ -13,9 +24,11 @@ const BasicAccountStep = ({ onNext, onBack, formData, updateFormData }) => {
   const emailError = formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email) ? "Invalid email format" : "";
   const phoneError = formData.phoneNumber && !/^\+?[0-9\s\-]+$/.test(formData.phoneNumber) ? "Phone number must be digits only" : "";
   const passError = formData.password && formData.password.length < 6 ? "Password must be at least 6 characters" : "";
+  const dobError = getDobError(formData.dateOfBirth);
 
   const isValid =
     formData.fullName && !nameError &&
+    formData.dateOfBirth && !dobError &&
     formData.email && !emailError &&
     formData.phoneNumber && !phoneError &&
     formData.password && !passError &&
@@ -72,7 +85,7 @@ const BasicAccountStep = ({ onNext, onBack, formData, updateFormData }) => {
 
               <div className="mascot-bounce rounded-full bg-cyan-50 px-8 py-6 text-center shadow-sm sm:px-10 sm:py-8">
                 <h3 className="text-xl font-medium text-gray-800 sm:text-2xl">
-                  What's your basic info?
+                  What&apos;s your basic info?
                 </h3>
               </div>
             </div>
@@ -129,6 +142,25 @@ const BasicAccountStep = ({ onNext, onBack, formData, updateFormData }) => {
                 />
                 {phoneError && (
                   <p className="mt-1 text-sm text-red-500 font-poppins">{phoneError}</p>
+                )}
+              </div>
+
+              {/* ========== date of birth ========== */}
+              <div className="step-fade">
+                <label className="mb-2 block text-lg font-semibold text-gray-400">
+                  Date of birth
+                </label>
+                <input
+                  type="date"
+                  max={new Date().toISOString().split("T")[0]}
+                  value={formData.dateOfBirth}
+                  onChange={(e) =>
+                    updateFormData({ dateOfBirth: e.target.value, age: "" })
+                  }
+                  className="h-14 w-full border-b-2 border-gray-400 bg-transparent text-base text-gray-800 outline-none placeholder:text-gray-400"
+                />
+                {dobError && (
+                  <p className="mt-1 text-sm text-red-500 font-poppins">{dobError}</p>
                 )}
               </div>
 

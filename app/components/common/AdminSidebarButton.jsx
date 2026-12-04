@@ -1,6 +1,8 @@
 import {
   Activity,
   BadgeCheck,
+  BellRing,
+  HardHat,
   BookOpenText,
   CreditCard,
   LayoutDashboard,
@@ -16,6 +18,8 @@ const ICONS = {
   Parents: Users,
   Providers: UserRoundCog,
   Approvals: BadgeCheck,
+  Pending: BellRing,
+  Labour: HardHat,
   "Subscription Plans": WalletCards,
   Pricing: WalletCards,
   Payments: CreditCard,
@@ -25,7 +29,7 @@ const ICONS = {
   Activity,
 };
 
-const AdminSidebarButton = ({ label, active, onClick }) => {
+const AdminSidebarButton = ({ label, active, onClick, badge = 0 }) => {
   const Icon = ICONS[label] || LayoutDashboard;
 
   return (
@@ -41,7 +45,16 @@ const AdminSidebarButton = ({ label, active, onClick }) => {
     >
       <Icon size={17} strokeWidth={active ? 2.2 : 1.8} className={active ? "text-emerald-700" : "text-slate-400 group-hover:text-slate-600"} />
       <span className="flex-1">{label}</span>
-      {active && <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />}
+      {badge > 0 ? (
+        <span
+          aria-label={`${badge} pending`}
+          className="min-w-[22px] rounded-full bg-red-600 px-1.5 py-0.5 text-center text-[11px] font-bold leading-4 text-white shadow-sm shadow-red-900/20"
+        >
+          {badge > 99 ? "99+" : badge}
+        </span>
+      ) : (
+        active && <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+      )}
     </button>
   );
 };

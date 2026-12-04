@@ -3,6 +3,8 @@ import { signToken } from "@/middleware/auth";
 import adminSchema from "@/models/adminSchema";
 import BabySitterRegistration from "@/models/BabySitterRegistrationSchema";
 import parentSchema from "@/models/parentSchema";
+import Builder from "@/models/builderSchema";
+import Labourer from "@/models/labourerSchema";
 import bcrypt from "bcrypt";
 import { NextResponse } from "next/server";
 import { resolveAuthAccount } from "@/app/lib/authAccountResolver";
@@ -19,13 +21,16 @@ export async function POST(req) {
 
     await connectDB();
 
-    const [parent, sitter, admin] = await Promise.all([
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const [parent, sitter, admin, builder, labourer] = await Promise.all([
       parentSchema.findOne({ email }),
       BabySitterRegistration.findOne({ email }),
       adminSchema.findOne({ email }),
+      Builder.findOne({ email: normalizedEmail }),
+      Labourer.findOne({ email: normalizedEmail }),
     ]);
 
-    const resolved = resolveAuthAccount({ parent, sitter, admin, email });
+    const resolved = resolveAuthAccount({ parent, sitter, admin, builder, labourer, email });
     let account = resolved.account;
     let role = resolved.role;
 
@@ -43,6 +48,13 @@ export async function POST(req) {
         },
         { status: 401 },
       );
+
+    if (account.status === "suspended" && ["builder", "labourer"].includes(role)) {
+      return NextResponse.json(
+        { message: "This account has been suspended. Please contact JungleZone support." },
+        { status: 403 },
+      );
+    }
 
     if (!account.password || account.provider === "google") {
       return NextResponse.json(
@@ -74,7 +86,9 @@ export async function POST(req) {
         success: true,
         message: "Login success",
         account,
-        pendingApproval: role === "sitter" && account.isApproved === false,
+        pendingApproval:
+          (role === "sitter" && account.isApproved === false) ||
+          (["builder", "labourer"].includes(role) && account.approvalStatus !== "approved"),
       },
       { status: 200 },
     );

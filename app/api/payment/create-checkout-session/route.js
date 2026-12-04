@@ -84,6 +84,10 @@ export async function POST(req) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    if (normalizedRole === "babysitter" && userDoc.serviceCategory === "cleaning" && process.env.NEXT_PUBLIC_CLEANING_LAUNCH_FREE !== "false") {
+      return NextResponse.json({ error: "Commercial cleaning access is free during the launch period" }, { status: 403 });
+    }
+
     const paidServiceCategory = normalizedRole === "babysitter"
       ? (plan.serviceCategory && plan.serviceCategory !== "all"
           ? plan.serviceCategory

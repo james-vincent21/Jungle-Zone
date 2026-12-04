@@ -34,6 +34,10 @@ const TermsAndConditionsPage = () => {
           checks, or guarantee the suitability of any user. Parents and
           independent babysitters are responsible for carrying out their own
           checks and making their own arrangements directly with each other.
+          For commercial cleaning, JungleZone likewise only introduces clients
+          and independent providers. Provider identity, insurance and other
+          profile statements are not verified by JungleZone, and clients and
+          providers agree cleaning work and payment directly.
         </div>
 
         {/* 14 Sections */}

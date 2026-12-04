@@ -6,9 +6,10 @@ import { MdLogout } from "react-icons/md";
 import { useAuth } from "@/app/context/AuthContext";
 import { getImageUrl } from "@/app/lib/imageUtils";
 import Res_Navbar from "./Res_Navbar";
+import MessagesNavLink from "../messages/MessagesNavLink";
 import { navItems } from "../api/fakeApi";
-import { normalizeRole } from "@/app/lib/roleUtils";
-import { services, serviceHref } from "@/app/lib/services";
+import { normalizeRole, dashboardPathForRole } from "@/app/lib/roleUtils";
+import { menuServices as services, serviceHref } from "@/app/lib/services";
 import { ArrowRight, ChevronDown } from "lucide-react";
 
 const Navbar = ({ overlay = false }) => {
@@ -26,7 +27,7 @@ const Navbar = ({ overlay = false }) => {
   const { user, isLoggedIn, isLoading, logout, loginLocal } = useAuth();
 
   const dashboardLink =
-    normalizeRole(user?.role) === "babysitter" ? "/dashboard/babySitter" : "/dashboard/parent";
+    dashboardPathForRole(user?.role);
 
   const servicesMenu = (
               <li className="group relative">
@@ -113,6 +114,7 @@ const Navbar = ({ overlay = false }) => {
 
             ) : isLoggedIn ? (
               <div className="flex gap-3 items-center">
+                <MessagesNavLink className={`mr-1 ${transparent ? "text-white" : "text-gray-700"} hover:text-brandColor`} />
                 <Link href={dashboardLink} className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-gray-200 rounded-full overflow-hidden">
                     {user.image && (

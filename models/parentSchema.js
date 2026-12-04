@@ -20,6 +20,7 @@ const parentSchema = new mongoose.Schema({
   subscriptionExpiry: { type: Date, default: "" },
   totalDeals: { type: Number, default: 0 },
   totalSpent: { type: Number, default: 0 },
+  blockedProviders: [{ type: mongoose.Schema.Types.ObjectId, ref: "baby-sitter-auth" }],
   otp: { type: String, default: "" },
   otpExpires: { type: Date, default: null },
   isVerified: { type: Boolean, default: true },

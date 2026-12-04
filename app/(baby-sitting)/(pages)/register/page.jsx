@@ -3,6 +3,9 @@ import React, { useEffect, useState } from "react";
 import AOS from "aos";
 import "aos/dist/aos.css";
 import { useRouter } from "next/navigation";
+import ServiceShowcase from "@/app/components/common/ServiceShowcase";
+
+const FOCUS = { babysitting: "babysitting", cleaning: "cleaning", cooking: "cooking", labourer: "labour", builder: "labour" };
 
 const Page = () => {
   const [role, setRole] = useState("");
@@ -61,11 +64,16 @@ const Page = () => {
 
     if (["babysitting", "cleaning", "cooking"].includes(role)) router.push(`/register-babysitter?category=${role}`);
     if (role === "parent") router.push("/register-parent");
+    if (role === "labourer") router.push("/register-labourer");
+    if (role === "builder") router.push("/register-builder");
   };
 
   return (
     <div className="min-h-screen w-full bg-gray-50 flex items-center justify-center px-4">
-      <div className="w-full max-w-4xl">
+      <div className="w-full max-w-4xl py-10">
+        <div data-aos="fade-up" data-aos-once="true">
+          <ServiceShowcase compact focus={FOCUS[role]} className="mb-8" />
+        </div>
         <div className="text-center" data-aos="fade-up" data-aos-once="true">
           <h1 className="font-poppins text-2xl md:text-3xl font-semibold text-gray-900">
             How would you like to sign up?
@@ -84,6 +92,8 @@ const Page = () => {
           <Card id="babysitting" title="I'm a babysitter or nanny" desc="Create a profile and connect with families looking for childcare." />
           <Card id="cleaning" title="I'm a cleaner" desc="Create a profile and connect with people looking for cleaning services." />
           <Card id="cooking" title="I'm a cook or chef" desc="Create a profile and connect with people looking for cooking services." />
+          <Card id="labourer" title="I'm a labourer" desc="Free listing. Builders find you by skill, day rate and availability." />
+          <Card id="builder" title="I'm a builder looking for labour" desc="Search local labourers, shortlist and send contact requests." />
           <Card
             id="parent"
             title="I'm looking for a service"

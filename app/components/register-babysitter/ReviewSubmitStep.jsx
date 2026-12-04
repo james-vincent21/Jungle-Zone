@@ -66,6 +66,9 @@ const ReviewSubmitStep = ({ onBack, goToStep, formData }) => {
       const payload = new FormData();
       payload.append("profilePhoto", formData.profilePhoto);
       payload.append("fullName", formData.fullName || "");
+      payload.append("companyName", formData.companyName || "");
+      payload.append("teamSize", formData.teamSize || "");
+      payload.append("serviceRadiusMiles", formData.serviceRadiusMiles || "");
       payload.append("serviceCategory", formData.serviceCategory || "babysitting");
       payload.append("email", formData.email || "");
       payload.append("phoneNumber", formData.phoneNumber || "");
@@ -104,6 +107,12 @@ const ReviewSubmitStep = ({ onBack, goToStep, formData }) => {
         formData.verificationDocs?.join(",") || "",
       );
       payload.append("preferences", formData.preferences?.join(",") || "");
+
+      if (Array.isArray(formData.workPhotos)) {
+        formData.workPhotos.forEach((file) => {
+          if (file) payload.append("workPhotos", file);
+        });
+      }
 
       const response = await fetch("/api/babysitters/register", {
         method: "POST",
@@ -473,6 +482,17 @@ const ReviewSubmitStep = ({ onBack, goToStep, formData }) => {
                         {formData.description || "-"}
                       </p>
                     </div>
+
+                    {formData.serviceCategory === "cleaning" && formData.workPhotos?.length > 0 && (
+                      <div>
+                        <label className="text-lg font-semibold text-gray-400">
+                          Past Work Photos
+                        </label>
+                        <p className="mt-2 border-b-2 border-gray-300 pb-3 text-base text-gray-800">
+                          {formData.workPhotos.length} photo{formData.workPhotos.length === 1 ? "" : "s"} selected
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
 

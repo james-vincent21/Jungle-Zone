@@ -15,6 +15,10 @@ export default function HeroAnimation() {
 
     if (!bg || !card || !text || !visual) return;
 
+    // Kill any in-progress tweens and reset state so animation always replays
+    gsap.killTweensOf([bg, card, text, visual]);
+    gsap.set([bg, card, text, visual], { clearProps: "all" });
+
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: "power2.out" } });
 
@@ -43,7 +47,11 @@ export default function HeroAnimation() {
         );
     }, hero);
 
-    return () => ctx.revert();
+    return () => {
+      ctx.revert();
+      // Leave elements visible after unmount (prevents flash on nav back)
+      gsap.set([bg, card, text, visual], { clearProps: "all" });
+    };
   }, []);
 
   return null;

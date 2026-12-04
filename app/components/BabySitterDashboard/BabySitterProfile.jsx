@@ -195,11 +195,16 @@ const BabySitterProfile = () => {
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [picLoading, setPicLoading] = useState(false);
+  const [workPhotoLoading, setWorkPhotoLoading] = useState(false);
   const [error, setError] = useState("");
   const fileInputRef = useRef(null);
+  const workPhotoInputRef = useRef(null);
 
   const [form, setForm] = useState({
     fullName: "",
+    companyName: "",
+    teamSize: "",
+    serviceRadiusMiles: "",
     phoneNumber: "",
     age: "",
     location: "",
@@ -213,6 +218,7 @@ const BabySitterProfile = () => {
     comfortableWith: [],
     skills: [],
     availability: [],
+    workPhotos: [],
   });
 
   useEffect(() => {
@@ -223,6 +229,9 @@ const BabySitterProfile = () => {
           setSitter(data.sitter);
           setForm({
             fullName: data.sitter.fullName || "",
+            companyName: data.sitter.companyName || "",
+            teamSize: data.sitter.teamSize?.toString() || "",
+            serviceRadiusMiles: data.sitter.serviceRadiusMiles?.toString() || "",
             phoneNumber: data.sitter.phoneNumber || "",
             age: data.sitter.age?.toString() || "",
             location: data.sitter.location || "",
@@ -236,6 +245,7 @@ const BabySitterProfile = () => {
             comfortableWith: data.sitter.comfortableWith || data.sitter.comfortableWithAgeGroup || [],
             skills: data.sitter.skills || [],
             availability: data.sitter.availability || [],
+            workPhotos: data.sitter.workPhotos || [],
           });
         }
       })
@@ -260,6 +270,8 @@ const BabySitterProfile = () => {
       const payload = {
         ...form,
         age: form.age ? parseInt(form.age) : undefined,
+        teamSize: form.teamSize ? parseInt(form.teamSize) : undefined,
+        serviceRadiusMiles: form.serviceRadiusMiles ? Number(form.serviceRadiusMiles) : undefined,
         yearsOfExperience: form.yearsOfExperience ? parseInt(form.yearsOfExperience) : undefined,
         hourlyRate: form.hourlyRate ? Number(form.hourlyRate) : undefined,
       };
@@ -285,6 +297,54 @@ const BabySitterProfile = () => {
       toast.error(err.message || "Update failed");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleWorkPhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append("photo", file);
+    setWorkPhotoLoading(true);
+    try {
+      const res = await fetch("/api/babysitters/work-photos", { method: "POST", body: formData });
+      const data = await res.json();
+      if (res.ok) {
+        setSitter((prev) => ({ ...prev, workPhotos: data.workPhotos }));
+        setForm((prev) => ({ ...prev, workPhotos: data.workPhotos }));
+        await refreshUser();
+        toast.success("Work photo added successfully");
+      } else {
+        setError(data.message || "Upload failed");
+        toast.error(data.message || "Upload failed");
+      }
+    } catch {
+      setError("Upload failed");
+      toast.error("Upload failed");
+    } finally {
+      setWorkPhotoLoading(false);
+      if (workPhotoInputRef.current) workPhotoInputRef.current.value = "";
+    }
+  };
+
+  const handleWorkPhotoDelete = async (photoUrl) => {
+    try {
+      const res = await fetch("/api/babysitters/work-photos", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ photoUrl }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSitter((prev) => ({ ...prev, workPhotos: data.workPhotos }));
+        setForm((prev) => ({ ...prev, workPhotos: data.workPhotos }));
+        await refreshUser();
+        toast.success("Work photo removed");
+      } else {
+        toast.error(data.message || "Could not delete photo");
+      }
+    } catch {
+      toast.error("Could not delete photo");
     }
   };
 
@@ -402,6 +462,13 @@ const BabySitterProfile = () => {
             <Field icon={FiDollarSign} label="Hourly Rate (£/hour)" name="hourlyRate" value={form.hourlyRate} onChange={handleChange} editing={editing} type="number" />
             <Field icon={FiBriefcase} label="Years of Experience" name="yearsOfExperience" value={form.yearsOfExperience} onChange={handleChange} editing={editing} type="number" />
             <Field icon={FiBook} label="Education Level" name="educationLevel" value={form.educationLevel} onChange={handleChange} editing={editing} />
+            {sitter?.serviceCategory === "cleaning" && (
+              <>
+                <Field icon={FiBriefcase} label="Company Name (optional)" name="companyName" value={form.companyName} onChange={handleChange} editing={editing} />
+                <Field icon={FiUser} label="Team Size (cleaners)" name="teamSize" value={form.teamSize} onChange={handleChange} editing={editing} type="number" />
+                <Field icon={FiMapPin} label="Service Radius (miles)" name="serviceRadiusMiles" value={form.serviceRadiusMiles} onChange={handleChange} editing={editing} type="number" />
+              </>
+            )}
           </div>
         </div>
 
@@ -440,6 +507,68 @@ const BabySitterProfile = () => {
           <h3 className="text-sm font-semibold font-poppins text-gray-700 mb-4 uppercase tracking-wide">Skills</h3>
           <ArrayField icon={FiTag} label="Skills" name="skills" value={form.skills} onChange={handleArrayChange} editing={editing} />
         </div>
+
+        {/* Past Work Photos (for Cleaners) */}
+        {sitter?.serviceCategory === "cleaning" && (
+          <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-sm font-semibold font-poppins text-gray-700 uppercase tracking-wide">
+                  Past Work Photos & Portfolio
+                </h3>
+                <p className="text-xs text-gray-500 font-poppins mt-0.5">
+                  Show potential clients examples of your cleaning jobs, premises, or before/after photos.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => workPhotoInputRef.current?.click()}
+                disabled={workPhotoLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-brandColor text-white text-xs font-poppins hover:bg-brandColor/90 transition cursor-pointer disabled:opacity-50"
+              >
+                <FiPlus className="w-3.5 h-3.5" />
+                {workPhotoLoading ? "Uploading..." : "Add Photo"}
+              </button>
+              <input
+                ref={workPhotoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handleWorkPhotoUpload}
+              />
+            </div>
+
+            {form.workPhotos && form.workPhotos.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {form.workPhotos.map((photo, index) => (
+                  <div key={index} className="group relative aspect-4/3 rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
+                    <img src={photo} alt={`Work ${index + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => handleWorkPhotoDelete(photo)}
+                      title="Delete photo"
+                      className="absolute top-1.5 right-1.5 p-1 rounded-full bg-red-600 text-white opacity-0 group-hover:opacity-100 transition shadow-sm cursor-pointer"
+                    >
+                      <FiTrash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-6 border-2 border-dashed border-gray-200 rounded-lg">
+                <FiCamera className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                <p className="text-xs text-gray-500">No past work photos uploaded yet.</p>
+                <button
+                  type="button"
+                  onClick={() => workPhotoInputRef.current?.click()}
+                  className="mt-2 text-xs font-semibold text-brandColor hover:underline cursor-pointer"
+                >
+                  Upload your first photo
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Category-specific comfort */}
         <div className="bg-white rounded-lg border border-gray-200 p-6">

@@ -1,4 +1,4 @@
-import { Baby, SprayCan, ChefHat } from "lucide-react";
+import { Baby, SprayCan, ChefHat, HardHat } from "lucide-react";
 
 // Single source of truth for every service category on JungleZone.
 export const services = [
@@ -12,9 +12,9 @@ export const services = [
   {
     slug: "cleaning",
     icon: SprayCan,
-    title: "Cleaning",
-    desc: "Individual cleaners and cleaning companies for homes, offices, restaurants and end of tenancy.",
-    href: "/babysitters?category=cleaning",
+    title: "Commercial Cleaning",
+    desc: "Find independent cleaners for offices, shops, restaurants and other business premises.",
+    href: "/cleaning-jobs",
   },
   {
     slug: "cooking",
@@ -24,5 +24,18 @@ export const services = [
     href: "/babysitters?category=cooking",
   },
 ];
+
+// Labour (for builders) is a separate section with its own search and
+// accounts, so it is only added to navigation menus, not to the homepage
+// provider grid that relies on `services` above.
+export const labourService = {
+  slug: "labour",
+  icon: HardHat,
+  title: "Labour for Builders",
+  desc: "Builders: find local labourers by skill, day rate and availability.",
+  href: "/labour",
+};
+
+export const menuServices = [...services, labourService];
 
 export const serviceHref = (svc) => svc.href ?? `/#services`;

@@ -17,6 +17,9 @@ const Page = () => {
   // ========== form data state ==========
   const [formData, setFormData] = useState({
     fullName: "",
+    companyName: "",
+    teamSize: "",
+    serviceRadiusMiles: "",
     serviceCategory: "babysitting",
     email: "",
     phoneNumber: "",

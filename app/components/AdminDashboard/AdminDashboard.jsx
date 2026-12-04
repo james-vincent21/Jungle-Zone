@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRealtimeEvent } from "@/app/context/RealtimeContext";
+import AllPending from "./AllPending";
 import AdminSidebarButton from "../common/AdminSidebarButton";
 import OverView from "./OverView";
 import AllBabySitters from "./AllBabySitters";
@@ -15,11 +17,13 @@ import PaymentHistory from "./PaymentHistory";
 import { Menu, X, ChevronRight, ShieldCheck } from "lucide-react";
 import ManageBlogs from "./ManageBlogs";
 import Approvals from "./Approvals";
+import CleaningReports from "./CleaningReports";
+import LabourAdmin from "./LabourAdmin";
 
 const NAV_GROUPS = [
   {
     title: "WORKSPACE",
-    items: [{ label: "Overview", key: "overview" }, { label: "Reports", key: "reports" }],
+    items: [{ label: "Overview", key: "overview" }, { label: "Pending", key: "pending" }, { label: "Reports", key: "reports" }],
   },
   {
     title: "PLATFORM",
@@ -28,6 +32,7 @@ const NAV_GROUPS = [
       { label: "Users", key: "parents" },
       { label: "Providers", key: "sitters" },
       { label: "Approvals", key: "approvals" },
+      { label: "Labour", key: "labour" },
     ],
   },
   {
@@ -49,11 +54,13 @@ const NAV_GROUPS = [
 
 const TAB_DETAILS = {
   overview: ["Overview", "Your platform at a glance"],
+  pending: ["Pending", "Every account waiting for approval, across all services"],
   reports: ["Reports", "Review platform performance"],
   blogs: ["Blogs", "Manage your published content"],
   parents: ["Users", "Manage user accounts and their services"],
   sitters: ["Providers", "Manage babysitter accounts"],
   approvals: ["Approvals", "Review provider applications"],
+  labour: ["Labour", "Builders, labourers and profile reports"],
   subscription: ["Pricing", "Manage subscription plans and service rates"],
   payments: ["Payments", "Review payment activity"],
   addAdmin: ["Add Admin", "Invite a new administrator"],
@@ -64,6 +71,26 @@ const TAB_DETAILS = {
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState("overview");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pending, setPending] = useState({ total: 0, byService: {} });
+
+  // Pending count: loaded on mount, refreshed instantly over Socket.IO,
+  // and polled every 60s as a fallback when the socket is not available.
+  const loadPending = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/pending?countOnly=1", { cache: "no-store" });
+      if (res.ok) setPending(await res.json());
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab && TAB_DETAILS[tab]) setActiveTab(tab); // eslint-disable-line react-hooks/set-state-in-effect
+    loadPending();
+    const timer = setInterval(loadPending, 60000);
+    return () => clearInterval(timer);
+  }, [loadPending]);
+
+  useRealtimeEvent("pending:update", loadPending);
   const [title, subtitle] = TAB_DETAILS[activeTab] || ["Dashboard", "Manage your platform"];
 
   const handleTabChange = (key) => {
@@ -74,10 +101,13 @@ const AdminDashboard = () => {
   const renderContent = () => {
     switch (activeTab) {
       case "overview": return <OverView />;
+      case "pending": return <AllPending counts={pending} onChange={loadPending} />;
+      case "reports": return <CleaningReports />;
       case "blogs": return <ManageBlogs />;
       case "parents": return <AllParents />;
       case "sitters": return <AllBabySitters />;
       case "approvals": return <Approvals />;
+      case "labour": return <LabourAdmin />;
       case "subscription": return <SubscriptionPlans />;
       case "payments": return <PaymentHistory />;
       case "addAdmin": return <AddAdmin />;
@@ -116,6 +146,7 @@ const AdminDashboard = () => {
                   key={item.key}
                   label={item.label}
                   active={activeTab === item.key}
+                  badge={item.key === "pending" ? pending.total : 0}
                   onClick={() => handleTabChange(item.key)}
                 />
               ))}
@@ -128,8 +159,8 @@ const AdminDashboard = () => {
   );
 
   return (
-    <div className="min-h-screen bg-[#f6f8f7] text-slate-900 md:flex">
-      <aside className="hidden w-[258px] shrink-0 flex-col border-r border-slate-200/80 bg-white md:flex">
+    <div className="h-dvh overflow-hidden bg-[#f6f8f7] text-slate-900 md:flex">
+      <aside className="hidden h-dvh w-[258px] shrink-0 flex-col overflow-hidden border-r border-slate-200/80 bg-white md:flex">
         {sidebarContent}
       </aside>
 
@@ -143,10 +174,10 @@ const AdminDashboard = () => {
         </div>
       )}
 
-      <main className="min-w-0 flex-1">
-        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur md:px-9">
+      <main className="flex h-dvh min-w-0 flex-1 flex-col">
+        <header className="z-20 flex h-[68px] shrink-0 items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur md:px-9">
           <div className="flex min-w-0 items-center gap-3">
-            <button onClick={() => setMobileOpen(true)} className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 md:hidden" aria-label="Open menu"><Menu size={19} /></button>
+            <button onClick={() => setMobileOpen(true)} className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 md:hidden" aria-label="Open menu"><span className="relative block"><Menu size={19} />{pending.total > 0 && <span className="absolute -right-2.5 -top-2.5 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-[18px] text-white">{pending.total > 99 ? "99+" : pending.total}</span>}</span></button>
             <div className="hidden items-center gap-2 text-xs text-slate-400 sm:flex">
               <span>Admin</span><ChevronRight size={14} />
             </div>
@@ -158,6 +189,7 @@ const AdminDashboard = () => {
           </div>
         </header>
 
+        <div className="flex-1 overflow-y-auto">
         <section className="mx-auto w-full max-w-[1600px] px-4 py-6 md:px-9 md:py-8">
           <div className="mb-6">
             <h1 className="text-[25px] font-semibold tracking-tight text-slate-900">{title}</h1>
@@ -165,6 +197,7 @@ const AdminDashboard = () => {
           </div>
           <div className="[&>div]:min-w-0">{renderContent()}</div>
         </section>
+        </div>
       </main>
     </div>
   );

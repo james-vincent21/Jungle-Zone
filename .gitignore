@@ -43,3 +43,6 @@ next-env.d.ts
 
 # Local Netlify folder
 .netlify
+
+# private worker documents (local dev storage)
+/privateUploads

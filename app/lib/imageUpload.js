@@ -48,3 +48,52 @@ export async function saveProfilePhoto(file, folder) {
     return "/default-avatar.png";
   }
 }
+
+/**
+ * Stores a private document (image or PDF). Returns { storage, location } or
+ * null. The location is never served publicly — documents are streamed only
+ * to the owner or an admin through an authenticated API route.
+ */
+export async function savePrivateFile(file, folder) {
+  if (!file || !file.buffer) return null;
+
+  if (isCloudinaryConfigured()) {
+    try {
+      const result = await new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+          { folder: `junglezone/private/${folder}`, resource_type: "auto", use_filename: false },
+          (error, res) => (error ? reject(error) : resolve(res))
+        );
+        Readable.from(file.buffer).pipe(uploadStream);
+      });
+      return { storage: "cloudinary", location: result.secure_url };
+    } catch (err) {
+      console.error("[imageUpload] Cloudinary private upload failed:", err.message);
+    }
+  }
+
+  try {
+    const ext = path.extname(file.originalname || "").toLowerCase().replace(/[^.a-z0-9]/g, "") || ".bin";
+    const relative = path.join(folder, `${uuidv4()}${ext}`);
+    const dir = path.join(process.cwd(), "privateUploads", folder);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(process.cwd(), "privateUploads", relative), file.buffer);
+    return { storage: "local", location: relative };
+  } catch (err) {
+    console.error("[imageUpload] Local private save failed:", err.message);
+    return null;
+  }
+}
+
+/** Reads a private document back as a Buffer (for the authenticated download route). */
+export async function readPrivateFile({ storage, location }) {
+  if (storage === "cloudinary") {
+    const res = await fetch(location);
+    if (!res.ok) return null;
+    return Buffer.from(await res.arrayBuffer());
+  }
+  const base = path.join(process.cwd(), "privateUploads");
+  const full = path.normalize(path.join(base, location));
+  if (!full.startsWith(base + path.sep) || !fs.existsSync(full)) return null;
+  return fs.readFileSync(full);
+}

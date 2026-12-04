@@ -17,11 +17,13 @@ export const connectDB = async (attempt = 0) => {
   if (cached.conn) return cached.conn;
 
   if (!cached.promise) {
+    console.log("[DB] Connecting to MongoDB Atlas...");
     cached.promise = mongoose
       .connect(MONGODB_URI, getMongoOptions())
       .then((mongooseInstance) => {
         cached.conn = mongooseInstance;
         global.mongoose = cached;
+        console.log("[DB] ✅ MongoDB connected successfully");
         return mongooseInstance;
       })
       .catch((error) => {

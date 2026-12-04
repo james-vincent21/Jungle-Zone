@@ -6,8 +6,9 @@ import Image from "next/image";
 import { useAuth } from "@/app/context/AuthContext";
 import { MdLogout } from "react-icons/md";
 import { getImageUrl } from "@/app/lib/imageUtils";
-import { normalizeRole } from "@/app/lib/roleUtils";
-import { services, serviceHref } from "@/app/lib/services";
+import { normalizeRole, dashboardPathForRole } from "@/app/lib/roleUtils";
+import MessagesNavLink from "../messages/MessagesNavLink";
+import { menuServices as services, serviceHref } from "@/app/lib/services";
 
 const Res_Navbar = ({ navItems, transparent = false }) => {
     const [isOpen, setIsOpen] = useState(false);
@@ -19,7 +20,7 @@ const Res_Navbar = ({ navItems, transparent = false }) => {
     const { user, isLoggedIn, isLoading, logout, loginLocal } = useAuth();
 
     const dashboardLink =
-        normalizeRole(user?.role) === "babysitter" ? "/dashboard/babySitter" : "/dashboard/parent";
+        dashboardPathForRole(user?.role);
 
     return (
         <nav className={`lg:hidden py-4 px-6 flex justify-between items-center fixed w-full z-999 transition-colors duration-300 ${transparent ? "bg-transparent" : "backdrop-blur-2xl shadow-md bg-white/90"}`}>
@@ -103,6 +104,8 @@ const Res_Navbar = ({ navItems, transparent = false }) => {
                             <div className="w-24 h-8 bg-gray-100 rounded animate-pulse" />
 
                         ) : isLoggedIn ? (
+                            <>
+                            <MessagesNavLink label onClick={toggleMenu} className="mb-4 font-medium text-gray-700" />
                             <div className="flex gap-3 items-center justify-between">
                                 <Link href={dashboardLink} className="flex items-center gap-3">
                                     <div className="w-10 h-10 bg-gray-200 rounded-full overflow-hidden">
@@ -123,6 +126,7 @@ const Res_Navbar = ({ navItems, transparent = false }) => {
                                     <MdLogout />
                                 </button>
                             </div>
+                            </>
                         ) : (
                             <div className="grid grid-cols-1 gap-3 ">
                                 <Link

@@ -45,13 +45,12 @@ const ProfileDetailsStep = ({ onNext, onBack, formData, updateFormData }) => {
     : "";
 
   const isValid =
-    formData.dateOfBirth && !dobError &&
-    formData.gender &&
+    (formData.serviceCategory === "cleaning" || (formData.dateOfBirth && !dobError && formData.gender)) &&
     formData.location && !locationError &&
     formData.zipCode && !zipError &&
-    formData.languages?.length > 0 &&
+    (formData.serviceCategory === "cleaning" || formData.languages?.length > 0) &&
     formData.yearsOfExperience !== "" && !expError &&
-    formData.hourlyRate !== "" && !rateError &&
+    (formData.serviceCategory === "cleaning" || formData.hourlyRate !== "") && !rateError &&
     formData.comfortableWith?.length > 0 &&
     formData.skills?.length > 0 &&
     formData.description && !bioError;
@@ -201,6 +200,55 @@ const ProfileDetailsStep = ({ onNext, onBack, formData, updateFormData }) => {
                 />
               </div>
 
+              {formData.serviceCategory === "cleaning" && <div className="step-fade grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <label className="block text-sm font-semibold text-gray-600">Business or trading name (optional)
+                  <input value={formData.companyName || ""} onChange={(event) => updateFormData({ companyName: event.target.value })} maxLength={120} placeholder="Use your name if you trade as a sole trader" className="mt-2 h-12 w-full rounded-lg border border-gray-300 bg-white px-3 font-normal text-gray-800" />
+                </label>
+                <label className="block text-sm font-semibold text-gray-600">Team size (optional)
+                  <input type="number" min="1" max="500" value={formData.teamSize || ""} onChange={(event) => updateFormData({ teamSize: event.target.value })} placeholder="Number of cleaners" className="mt-2 h-12 w-full rounded-lg border border-gray-300 bg-white px-3 font-normal text-gray-800" />
+                </label>
+                <label className="block text-sm font-semibold text-gray-600">Service radius in miles (optional)
+                  <input type="number" min="0" max="200" value={formData.serviceRadiusMiles || ""} onChange={(event) => updateFormData({ serviceRadiusMiles: event.target.value })} placeholder="Miles from your postcode" className="mt-2 h-12 w-full rounded-lg border border-gray-300 bg-white px-3 font-normal text-gray-800" />
+                </label>
+                <div className="sm:col-span-2">
+                  <label className="block text-sm font-semibold text-gray-600">
+                    Past work photos & project samples (optional)
+                  </label>
+                  <p className="mt-1 text-xs text-gray-500">
+                    Upload photos of past cleaning work, commercial premises, or before/after examples.
+                  </p>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []);
+                      updateFormData({ workPhotos: [...(formData.workPhotos || []), ...files].slice(0, 8) });
+                    }}
+                    className="mt-2 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+                  />
+                  {formData.workPhotos && formData.workPhotos.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {formData.workPhotos.map((file, idx) => (
+                        <div key={idx} className="relative inline-flex items-center gap-1 bg-gray-100 rounded-lg px-2.5 py-1 text-xs text-gray-700">
+                          <span>{file.name || `Photo ${idx + 1}`}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updated = formData.workPhotos.filter((_, i) => i !== idx);
+                              updateFormData({ workPhotos: updated });
+                            }}
+                            className="ml-1 text-red-500 hover:text-red-700 font-bold"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>}
+
               {/* ========== years of experience ========== */}
               <div className="step-fade">
                 <label className="mb-2 block text-lg font-semibold text-gray-400">
@@ -223,13 +271,13 @@ const ProfileDetailsStep = ({ onNext, onBack, formData, updateFormData }) => {
               {/* ========== provider hourly rate ========== */}
               <div className="step-fade">
                 <label className="mb-2 block text-lg font-semibold text-gray-400">
-                  Your hourly rate
+                  {formData.serviceCategory === "cleaning" ? "Hourly rate (optional)" : "Your hourly rate"}
                 </label>
                 <input
                   type="number"
                   min="0.01"
                   step="0.01"
-                  placeholder="Set your hourly service rate"
+                  placeholder={formData.serviceCategory === "cleaning" ? "Leave blank for quote on request" : "Set your hourly service rate"}
                   value={formData.hourlyRate}
                   onChange={(e) => updateFormData({ hourlyRate: e.target.value })}
                   className="h-14 w-full border-b-2 border-gray-400 bg-transparent text-base text-gray-800 outline-none placeholder:text-gray-400"
@@ -289,7 +337,9 @@ const ProfileDetailsStep = ({ onNext, onBack, formData, updateFormData }) => {
               </div>
 
               <p className="step-fade text-xs text-gray-500">
-                To continue, complete your date of birth, gender, location, postcode, languages, experience, hourly rate, at least one “comfortable with” option, at least one skill, and a bio of 10 or more characters. Preferences are optional.
+                {formData.serviceCategory === "cleaning"
+                  ? "To continue, complete your location, postcode, experience, at least one service type, at least one skill, and a bio of 10 or more characters. Rates, languages, availability, and preferences may be left blank where not relevant."
+                  : "To continue, complete your date of birth, gender, location, postcode, languages, experience, hourly rate, at least one “comfortable with” option, at least one skill, and a bio of 10 or more characters. Preferences are optional."}
               </p>
 
               {/* ========== bio ========== */}

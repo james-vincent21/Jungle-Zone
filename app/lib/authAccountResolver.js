@@ -19,12 +19,12 @@ export const isConfiguredAdminEmail = (email) => {
   return getConfiguredAdminEmails().includes(normalizedEmail);
 };
 
-export const resolveAuthAccount = ({ parent, sitter, admin, email }) => {
+export const resolveAuthAccount = ({ parent, sitter, admin, builder, labourer, email }) => {
   const configuredAdmin = isConfiguredAdminEmail(email);
 
   if (configuredAdmin) {
     return {
-      account: admin || parent || sitter || null,
+      account: admin || parent || sitter || builder || labourer || null,
       role: "admin",
       source: "configured-admin",
     };
@@ -33,6 +33,8 @@ export const resolveAuthAccount = ({ parent, sitter, admin, email }) => {
   const candidates = [
     { account: admin, role: "admin" },
     { account: sitter, role: "babysitter" },
+    { account: builder, role: "builder" },
+    { account: labourer, role: "labourer" },
     { account: parent, role: "parent" },
   ];
 
@@ -46,7 +48,7 @@ export const resolveAuthAccount = ({ parent, sitter, admin, email }) => {
     }
   }
 
-  const fallbackAccount = parent || sitter || admin || null;
+  const fallbackAccount = parent || sitter || admin || builder || labourer || null;
   return {
     account: fallbackAccount,
     role: normalizeRole(

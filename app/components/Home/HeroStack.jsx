@@ -32,6 +32,15 @@ const slides = [
     alt: "Cook chopping vegetables in a home kitchen",
     position: "object-[center_35%]",
   },
+  {
+    src: "/img/service-labour.jpg",
+    label: "Labour",
+    hireHref: "/labour",
+    applyHref: "/register-labourer",
+    video: "/videos/builder-labour.mp4",
+    alt: "Site worker in a hard hat and hi-vis vest on a house build",
+    position: "object-[center_30%]",
+  },
 ];
 
 // Long enough for each clip to actually play before the next slide arrives.

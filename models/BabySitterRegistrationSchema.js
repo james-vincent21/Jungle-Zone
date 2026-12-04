@@ -1,15 +1,39 @@
 import mongoose from "mongoose";
 
+// Extra services a provider adds to the same account (e.g. a cook who also
+// cleans). The original service stays in serviceCategory/isApproved; each
+// additional one has its own details and its own admin approval.
+const additionalServiceSchema = new mongoose.Schema({
+  category: { type: String, enum: ["babysitting", "cleaning", "cooking"], required: true },
+  status: { type: String, enum: ["pending", "approved", "rejected", "removed"], default: "pending" },
+  hourlyRate: { type: Number, default: null },
+  yearsOfExperience: { type: Number, default: null },
+  description: { type: String, default: "" },
+  skills: [{ type: String }],
+  comfortableWith: [{ type: String }],
+  preferences: [{ type: String }],
+  declarations: [{ type: String }],
+  companyName: { type: String, default: "" },
+  teamSize: { type: Number, default: null },
+  serviceRadiusMiles: { type: Number, default: null },
+  appliedAt: { type: Date, default: Date.now },
+  reviewedAt: { type: Date, default: null },
+  rejectionReason: { type: String, default: "" },
+});
+
 const BabySitterRegistrationSchema = new mongoose.Schema(
   {
     fullName: { type: String, required: true },
+    companyName: { type: String, default: "" },
+    teamSize: { type: Number, default: null },
+    serviceRadiusMiles: { type: Number, default: null },
     email: { type: String, required: true, unique: true },
     phoneNumber: { type: String, required: true },
     password: { type: String, required: true },
     profilePhoto: { type: String, required: true },
-    age: { type: Number, required: true },
+    age: { type: Number, required: false },
     dateOfBirth: { type: Date, default: null },
-    gender: { type: String, enum: ["Male", "Female", "Other"], required: true },
+    gender: { type: String, enum: ["Male", "Female", "Other"], required: false },
     location: { type: String, required: true },
     zipCode: { type: String, required: true },
     description: { type: String, default: null },
@@ -65,6 +89,7 @@ const BabySitterRegistrationSchema = new mongoose.Schema(
       },
     ],
     verificationDocs: [{ type: String }],
+    workPhotos: [{ type: String }],
     preferences: [{ type: String }],
     governmentIdVerified: { type: Boolean, default: false },
     emailVerified: { type: Boolean, default: false },
@@ -80,6 +105,7 @@ const BabySitterRegistrationSchema = new mongoose.Schema(
     subscription: { type: String, default: "free" },
     subscriptionStart: { type: Date, default: null },
     subscriptionExpiry: { type: Date, default: null },
+    additionalServices: [additionalServiceSchema],
   },
   { timestamps: true },
 );
@@ -88,6 +114,7 @@ BabySitterRegistrationSchema.index({ isApproved: 1, createdAt: -1 });
 BabySitterRegistrationSchema.index({ isApproved: 1, zipCode: 1 });
 BabySitterRegistrationSchema.index({ isApproved: 1, hourlyRate: 1 });
 BabySitterRegistrationSchema.index({ "availability.day": 1 });
+BabySitterRegistrationSchema.index({ "additionalServices.category": 1, "additionalServices.status": 1 });
 
 const BabySitterRegistration =
   mongoose.models["baby-sitter-auth"] ||

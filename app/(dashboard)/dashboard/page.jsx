@@ -40,5 +40,9 @@ export default async function DashboardPage() {
 
   if (user.role === "parent") redirect("/dashboard/parent");
 
+  if (user.role === "builder") redirect("/dashboard/builder");
+
+  if (user.role === "labourer") redirect("/dashboard/labourer");
+
   redirect("/login");
 }

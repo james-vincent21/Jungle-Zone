@@ -20,21 +20,23 @@ import Link from "next/link";
 import Image from "next/image";
 import Typewriter from "./components/Home/Typewriter";
 import HeroStack from "./components/Home/HeroStack";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Accordion, AccordionItem } from "@szhsin/react-accordion";
 import gsap from "gsap";
 import Footer from "./components/common/Footer";
 import Navbar from "./components/common/Navbar";
 import { getImageUrl } from "@/app/lib/imageUtils";
 import { faqData } from "./components/api/fakeApi";
-import { services, serviceHref } from "@/app/lib/services";
+import { services } from "@/app/lib/services";
 
 export default function JungleZone() {
   const [featuredProviders, setFeaturedProviders] = useState({});
+  const featuredRequestId = useRef(0);
   const [loadingLatestBabysitters, setLoadingLatestBabysitters] =
     useState(false);
   const [postcode, setPostcode] = useState("");
   const [postcodeError, setPostcodeError] = useState("");
+  const [fetchNotice, setFetchNotice] = useState("");
   const [serviceSlug, setServiceSlug] = useState(services[0].slug);
   const [checkTab, setCheckTab] = useState("babysitting");
   const [ctaTab, setCtaTab] = useState("get");
@@ -43,23 +45,31 @@ export default function JungleZone() {
   const [reducedMotion, setReducedMotion] = useState(false);
   const stepsSectionRef = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Kill any existing tweens on hero elements first (handles navigation back)
+    gsap.killTweensOf("[data-hero-anim]");
+    // Reset to hidden state before animating so it always plays fresh
+    gsap.set("[data-hero-anim]", { opacity: 0, y: 28, filter: "blur(8px)" });
+
     const ctx = gsap.context(() => {
-      // Animated hero header entrance
       const headerTl = gsap.timeline({
         defaults: { ease: "power3.out" },
-        delay: 0.2,
+        delay: 0.15,
       });
-      headerTl.from("[data-hero-anim]", {
-        opacity: 0,
-        y: 28,
-        filter: "blur(8px)",
-        duration: 0.8,
+      headerTl.to("[data-hero-anim]", {
+        opacity: 1,
+        y: 0,
+        filter: "blur(0px)",
+        duration: 0.75,
         stagger: 0.12,
       });
     });
 
-    return () => ctx.revert();
+    return () => {
+      ctx.revert();
+      // Ensure elements are visible if the component unmounts mid-animation
+      gsap.set("[data-hero-anim]", { opacity: 1, y: 0, filter: "blur(0px)" });
+    };
   }, []);
 
   useEffect(() => {
@@ -91,23 +101,44 @@ export default function JungleZone() {
 
   const fetchFeaturedProviders = useCallback(
     async (searchPostcode = "") => {
+      const requestId = ++featuredRequestId.current;
       try {
         setLoadingLatestBabysitters(true);
+        setFetchNotice("");
+        setPostcodeError("");
         const results = await Promise.all(services.map(async (service) => {
           const params = new URLSearchParams({ limit: "3", category: service.slug });
           if (searchPostcode.trim()) params.set("zipCode", searchPostcode.trim());
-          const response = await fetch(`/api/babysitters/latest?${params.toString()}`);
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.error || `Failed to fetch ${service.title.toLowerCase()}`);
-          return [service.slug, result.data || []];
+          const controller = new AbortController();
+          const timeout = window.setTimeout(() => controller.abort(), 20000);
+          try {
+            const response = await fetch(`/api/babysitters/latest?${params.toString()}`, { signal: controller.signal });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || `Failed to fetch ${service.title.toLowerCase()}`);
+            return { slug: service.slug, data: result.data || [], error: null };
+          } catch (error) {
+            return { slug: service.slug, data: [], error: error.name === "AbortError" ? `${service.title} is loading slowly` : error.message || `Failed to fetch ${service.title.toLowerCase()}` };
+          } finally {
+            window.clearTimeout(timeout);
+          }
         }));
-        setFeaturedProviders(Object.fromEntries(results));
+        if (requestId !== featuredRequestId.current) return;
+        setFeaturedProviders(Object.fromEntries(results.map(({ slug, data }) => [slug, data])));
+        const failedServices = results.filter((result) => result.error);
+        // Show slow-load notice as a soft grey message, not a red error
+        if (failedServices.length) {
+          setFetchNotice("Some profiles are taking longer than usual to load. Please wait a moment or refresh.");
+        } else {
+          setFetchNotice("");
+        }
         setPostcodeError("");
       } catch (error) {
-        setPostcodeError(error.message || "Failed to fetch featured providers");
+        if (requestId !== featuredRequestId.current) return;
+        // Use fetchNotice (soft grey) for general fetch failures, not postcodeError (red)
+        setFetchNotice("Unable to load featured profiles right now. Please refresh the page.");
         setFeaturedProviders({});
       } finally {
-        setLoadingLatestBabysitters(false);
+        if (requestId === featuredRequestId.current) setLoadingLatestBabysitters(false);
       }
     },
     [],
@@ -131,7 +162,7 @@ export default function JungleZone() {
         <HeroStack>
           <div>
           <h1 data-hero-anim className="mt-5 font-poppins text-3xl font-bold leading-tight text-white sm:text-4xl">
-            Find local babysitters, cleaners and cooks
+            Find local babysitters, cleaners, cooks and site labour
           </h1>
           <p data-hero-anim className="mt-4 max-w-xl text-base leading-8 text-white/90 sm:text-lg lg:text-xl">
             Search by postcode and contact independent providers directly. Compare profiles and decide for yourself.
@@ -254,9 +285,12 @@ export default function JungleZone() {
             <SectionHeader
               eyebrow="Local professionals"
               parts={[{ text: "Meet providers for" }, { text: " every service.", className: "text-gray-400" }]}
-              sub="Browse recently approved profiles for babysitting, cleaning and cooking."
+              sub="Browse independent provider profiles for babysitting, cleaning and cooking."
             />
           </div>
+
+          {postcodeError && <p className="mb-4 text-sm text-red-500">{postcodeError}</p>}
+          {fetchNotice && <p className="mb-4 text-sm text-gray-400">{fetchNotice}</p>}
 
           {loadingLatestBabysitters ? (
             <p className="text-sm text-gray-500">Loading featured providers…</p>
@@ -279,9 +313,10 @@ export default function JungleZone() {
                           <Sitter
                             key={item._id}
                             id={item._id}
-                            name={item.fullName}
+                            category={service.slug}
+                            name={item.companyName || item.fullName}
                             loc={item.zipCode ? `Postcode ${item.zipCode}` : "UK"}
-                            rate={item.hourlyRate ? `£${item.hourlyRate}/hr` : "Contact"}
+                            rate={item.hourlyRate ? `£${item.hourlyRate}/hr` : service.slug === "cleaning" ? "Quote on request" : "Contact"}
                             img={item.profilePhoto}
                           />
                         ))}
@@ -627,10 +662,10 @@ function FaqColumn({ icon: Icon, title, sub, faqs, id }) {
   );
 }
 
-function Sitter({ id, name, loc, rate, img }) {
+function Sitter({ id, category, name, loc, rate, img }) {
   return (
     <Link
-      href={`/babysitters/${id}`}
+      href={`/babysitters/${id}${category ? `?category=${category}` : ""}`}
       className="group block overflow-hidden rounded-3xl bg-gray-50 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-brandColor/10"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-gray-200">

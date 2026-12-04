@@ -29,6 +29,20 @@ export async function PATCH(req) {
 
         const body = await req.json();
 
+        if (body.teamSize !== undefined && body.teamSize !== null && body.teamSize !== "") {
+            const teamSize = Number(body.teamSize);
+            if (!Number.isInteger(teamSize) || teamSize < 1 || teamSize > 500) return NextResponse.json({ message: "Team size must be between 1 and 500" }, { status: 400 });
+            body.teamSize = teamSize;
+        }
+        if (body.teamSize === "") body.teamSize = null;
+        if (body.serviceRadiusMiles !== undefined && body.serviceRadiusMiles !== null && body.serviceRadiusMiles !== "") {
+            const radius = Number(body.serviceRadiusMiles);
+            if (!Number.isFinite(radius) || radius < 0 || radius > 200) return NextResponse.json({ message: "Service radius must be between 0 and 200 miles" }, { status: 400 });
+            body.serviceRadiusMiles = radius;
+        }
+        if (body.serviceRadiusMiles === "") body.serviceRadiusMiles = null;
+
+        if (body.hourlyRate === "") body.hourlyRate = null;
         if (body.hourlyRate !== undefined && body.hourlyRate !== null) {
             const rate = Number(body.hourlyRate);
             if (!Number.isFinite(rate) || rate <= 0) {
@@ -37,7 +51,7 @@ export async function PATCH(req) {
             body.hourlyRate = rate;
         }
 
-        const allowed = ["fullName", "phoneNumber", "age", "location", "zipCode", "hourlyRate", "description", "certifications", "educationLevel", "languages", "yearsOfExperience", "comfortableWith", "comfortableWithAgeGroup", "preferences", "skills", "availability"];
+        const allowed = ["fullName", "companyName", "teamSize", "serviceRadiusMiles", "phoneNumber", "age", "location", "zipCode", "hourlyRate", "description", "certifications", "educationLevel", "languages", "yearsOfExperience", "comfortableWith", "comfortableWithAgeGroup", "preferences", "skills", "availability", "workPhotos"];
         const updates = {};
         for (const key of allowed) {
             if (body[key] !== undefined) updates[key] = body[key];

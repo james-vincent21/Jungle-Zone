@@ -40,8 +40,35 @@ const Page = () => {
     canSeeContact: false,
   });
   const [contactRevealed, setContactRevealed] = useState(false);
+  const [providerBlocked, setProviderBlocked] = useState(false);
 
   const moreBabysitters = [];
+
+  const toggleProviderBlock = async () => {
+    try {
+      const response = await fetch(`/api/cleaning/providers/${id}/block`, { method: providerBlocked ? "DELETE" : "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not update blocked providers");
+      setProviderBlocked(!providerBlocked);
+      setContactRevealed(false);
+      toast.success(result.message);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const reportProvider = async () => {
+    const report = window.prompt("Tell us why you are reporting this provider (10–1000 characters):");
+    if (!report) return;
+    try {
+      const response = await fetch(`/api/cleaning/providers/${id}/report`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ report }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not submit report");
+      toast.success(result.message);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
 
   const formatDate = (date) => {
     if (!date) return "Unmentioned";
@@ -116,7 +143,9 @@ const Page = () => {
       try {
         setLoading(true);
 
-        const res = await fetch(`/api/babysitters/baby_sitter_info/${id}`);
+        // ?category= picks which of the provider's services to show.
+        const wanted = new URLSearchParams(window.location.search).get("category");
+        const res = await fetch(`/api/babysitters/baby_sitter_info/${id}${wanted ? `?category=${encodeURIComponent(wanted)}` : ""}`);
         const result = await res.json();
 
         if (!res.ok) {
@@ -151,11 +180,13 @@ const Page = () => {
 
         setViewer(viewerData);
         setContactRevealed(viewerData.canSeeContact);
+        setProviderBlocked(Boolean(viewerData.isProviderBlocked));
 
         // Show all available fields
         const mergedProfile = {
           serviceCategory: db.serviceCategory || "babysitting",
-          name: textOrUnmentioned(db.fullName),
+          offeredServices: db.offeredServices || [],
+          name: textOrUnmentioned(db.companyName || db.fullName),
           email: textOrUnmentioned(db.email),
           phone: textOrUnmentioned(db.phoneNumber),
           gender: textOrUnmentioned(db.gender),
@@ -164,8 +195,10 @@ const Page = () => {
             : "Unmentioned",
           categoryLabel: ({ babysitting: "Babysitter", cleaning: "Cleaner", cooking: "Cook / Chef" }[db.serviceCategory] || "Babysitter"),
           age: db.age ?? "Unmentioned",
+          teamSize: db.teamSize ?? null,
+          serviceRadiusMiles: db.serviceRadiusMiles ?? null,
           zipCode: db.zipCode ?? "Unmentioned",
-          rate: db.hourlyRate ? `£ ${db.hourlyRate}/hr` : "Unmentioned",
+          rate: db.hourlyRate ? `£ ${db.hourlyRate}/hr` : db.serviceCategory === "cleaning" ? "Quote on request" : "Unmentioned",
           image: db.profilePhoto ? db.profilePhoto : "Unmentioned",
           activity:
             db.lastActivity?.$date || db.lastActivity
@@ -184,6 +217,9 @@ const Page = () => {
           comfortableWith: arrayOrUnmentioned(db.comfortableWith || db.comfortableWithAgeGroup),
           preferences: arrayOrUnmentioned(db.preferences),
           providerStatements: Array.isArray(db.verificationDocs) ? db.verificationDocs : [],
+          workPhotos: Array.isArray(db.workPhotos) ? db.workPhotos : [],
+          reviews: Array.isArray(db.reviews) ? db.reviews : [],
+          averageRating: db.averageRating,
           location: textOrUnmentioned(db.location),
           updated: formatUpdatedDate(db.updatedAt),
           memberSince: formatDate(db.createdAt),
@@ -203,7 +239,12 @@ const Page = () => {
           isFavorite: db.isFavorite,
           isApproved: db.isApproved,
           subscription: textOrUnmentioned(db.subscription),
-          about: [
+          about: db.serviceCategory === "cleaning" ? [
+            { label: "Team size", value: db.teamSize ? `${db.teamSize} cleaners` : "Not provided", icon: <FiUser /> },
+            { label: "Service area", value: db.serviceRadiusMiles != null ? (db.serviceRadiusMiles === 0 ? `At ${db.zipCode} only` : `Up to ${db.serviceRadiusMiles} miles from ${db.zipCode}`) : `Based near ${db.zipCode}; service radius not provided`, icon: <FiMapPin /> },
+            { label: "Services offered", value: Array.isArray(db.skills) && db.skills.length ? db.skills.join(", ") : "Not provided", icon: <FiBriefcase /> },
+            { label: "Insurance statement", value: (db.verificationDocs || []).some((item) => item.toLowerCase().includes("insurance")) ? "Provider-declared; not verified by JungleZone" : "No insurance statement provided", icon: <FiCheckCircle /> },
+          ] : [
             {
               label: "Driver's license",
               value:
@@ -339,6 +380,20 @@ const Page = () => {
           <div className="profile-hero-animate mb-4 break-words text-xs text-gray-500 sm:mb-6 sm:text-sm">
             {profile.categoryLabel} / {profile.name}
           </div>
+          {profile.offeredServices?.length > 1 && (
+            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-gray-500">Services offered:</span>
+              {profile.offeredServices.map((cat) => (
+                <a
+                  key={cat}
+                  href={`/babysitters/${id}?category=${cat}`}
+                  className={`rounded-full border px-3 py-1 font-semibold ${cat === profile.serviceCategory ? "border-brandColor bg-brandColor text-white" : "border-gray-300 text-gray-700 hover:border-brandColor"}`}
+                >
+                  {({ babysitting: "Babysitting", cleaning: "Cleaning", cooking: "Cooking" })[cat]}
+                </a>
+              ))}
+            </div>
+          )}
 
           <div className="flex flex-col items-center gap-5 text-center md:flex-row md:items-center md:justify-between md:gap-6 md:text-left">
             <div className="profile-hero-animate flex w-full min-w-0 flex-col items-center gap-5 md:flex-row">
@@ -359,7 +414,7 @@ const Page = () => {
                     <h1 className="min-w-0 break-words text-2xl font-semibold text-gray-800 sm:text-3xl">
                       {profile.name}
                     </h1>
-                    {profile.subscription &&
+                    {profile.serviceCategory !== "cleaning" && profile.subscription &&
                       profile.subscription !== "Unmentioned" &&
                       profile.subscription.toLowerCase() !== "free" && (
                         <span className="rounded-full bg-brandColor/15 px-2.5 py-0.5 text-xs font-semibold text-brandColor">
@@ -374,16 +429,19 @@ const Page = () => {
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-6 md:justify-start">
-                  <div>
+                  {profile.serviceCategory === "cleaning" ? (
+                    <div>
+                      <p className="text-xs text-gray-400 sm:text-sm">Team size</p>
+                      <p className="mt-1 text-sm font-semibold text-gray-800 sm:text-base">{profile.teamSize ? `${profile.teamSize} cleaners` : "Not provided"}</p>
+                    </div>
+                  ) : <div>
                     <p className="text-xs text-gray-400 sm:text-sm">Age</p>
-                    <p className="mt-1 text-sm font-semibold text-gray-800 sm:text-base">
-                      {profile.age}
-                    </p>
-                  </div>
+                    <p className="mt-1 text-sm font-semibold text-gray-800 sm:text-base">{profile.age}</p>
+                  </div>}
 
                   <div>
                     <p className="text-xs text-gray-400 sm:text-sm">
-                      Hourly rate
+                      {profile.serviceCategory === "cleaning" ? "Rate" : "Hourly rate"}
                     </p>
                     <p className="mt-1 text-sm font-semibold text-gray-800 sm:text-base">
                       {profile.rate}
@@ -432,19 +490,19 @@ const Page = () => {
 
                   {/* Profile details */}
                   <div className="mt-5 grid grid-cols-1 gap-3 text-sm text-gray-700 sm:grid-cols-2">
-                    <div className="min-w-0 break-words rounded-2xl bg-gray-50 p-3">
+                    {profile.serviceCategory !== "cleaning" && <div className="min-w-0 break-words rounded-2xl bg-gray-50 p-3">
                       <span className="font-semibold text-gray-500">
                         Gender:
                       </span>{" "}
                       {profile.gender}
-                    </div>
+                    </div>}
                     <div className="min-w-0 break-words rounded-2xl bg-gray-50 p-3">
                       <span className="font-semibold text-gray-500">
                         Certifications:
                       </span>{" "}
                       {profile.certifications}
                     </div>
-                    {profile.subscription &&
+                    {profile.serviceCategory !== "cleaning" && profile.subscription &&
                       profile.subscription !== "Unmentioned" && (
                         <div className="min-w-0 break-words rounded-2xl bg-gray-50 p-3">
                           <span className="font-semibold text-gray-500">
@@ -476,19 +534,23 @@ const Page = () => {
                       <div className="mt-3 space-y-2 text-sm text-gray-500">
                         <p>
                           {!viewer.isLoggedIn
-                            ? "Please register or log in to reveal contact details."
-                            : viewer.hasPaidSubscription
+                            ? "Create a free client account to see provider contact details."
+                            : providerBlocked
+                              ? "This provider is blocked on your account. Unblock them to view contact details."
+                            : profile.serviceCategory === "cleaning" && viewer.role !== "parent"
+                              ? "Client accounts can view contact details."
+                              : viewer.hasPaidSubscription || (profile.serviceCategory === "cleaning" && viewer.role === "parent")
                               ? "Click the button to reveal the provider's contact details."
                               : "Pay for platform access to reveal this provider's contact details."}
                         </p>
-                        <button
+                        {(!viewer.isLoggedIn || (viewer.role === "parent" && !providerBlocked)) && <button
                           onClick={() => {
                             if (!isLoggedIn) {
                               router.push("/register-parent");
                               return;
                             }
 
-                            if (!viewer.hasPaidSubscription) {
+                            if (!viewer.hasPaidSubscription && profile.serviceCategory !== "cleaning") {
                               router.push("/pricing");
                               return;
                             }
@@ -499,12 +561,16 @@ const Page = () => {
                         >
                           {!isLoggedIn
                             ? "Register to Reveal"
-                            : viewer.hasPaidSubscription
+                            : viewer.hasPaidSubscription || profile.serviceCategory === "cleaning"
                               ? "Click to Reveal"
                               : "Pay to Reveal"}
-                        </button>
+                        </button>}
                       </div>
                     )}
+                    {profile.serviceCategory === "cleaning" && viewer.role === "parent" && <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button onClick={reportProvider} className="rounded-full border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700">Report profile</button>
+                      <button onClick={toggleProviderBlock} className="rounded-full border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700">{providerBlocked ? "Unblock" : "Block"}</button>
+                    </div>}
                   </div>
                 </div>
               </div>
@@ -524,7 +590,7 @@ const Page = () => {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
+                {profile.serviceCategory !== "cleaning" && <div className="flex items-start gap-3">
                   <div className="mt-1 text-cyan-600">
                     <FiUser />
                   </div>
@@ -536,7 +602,7 @@ const Page = () => {
                       {profile.ages.join(" • ")}
                     </p>
                   </div>
-                </div>
+                </div>}
 
                 <div className="flex items-start gap-3">
                   <div className="mt-1 text-emerald-600">
@@ -544,10 +610,12 @@ const Page = () => {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-gray-600">
-                      ID &amp; Documentation
+                      {profile.serviceCategory === "cleaning" ? "Provider statements" : "ID & Documentation"}
                     </p>
                     <p className="mt-1 text-sm text-gray-500">
-                      {profile.verifications.includes("Government ID")
+                      {profile.serviceCategory === "cleaning"
+                        ? "Any insurance or credential statements on this profile come from the provider and have not been checked by JungleZone."
+                        : profile.verifications.includes("Government ID")
                         ? `${profile.name} declares holding government-issued photo ID available for inspection upon request.`
                         : "Documentation details available upon request."}
                     </p>
@@ -557,11 +625,11 @@ const Page = () => {
 
               <div className="profile-card-animate border-b border-gray-200 py-6">
                 <h3 className="text-xl font-semibold text-gray-800">
-                  Education and Certifications
+                  {profile.serviceCategory === "cleaning" ? "Training and Certifications" : "Education and Certifications"}
                 </h3>
 
                 <div className="mt-5 space-y-3">
-                  <div className="flex flex-col gap-3 rounded-2xl bg-gray-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  {profile.serviceCategory !== "cleaning" && <div className="flex flex-col gap-3 rounded-2xl bg-gray-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex min-w-0 items-center gap-3">
                       <FiBookOpen className="text-gray-400" />
                       <span className="text-sm font-medium text-gray-500">
@@ -572,9 +640,9 @@ const Page = () => {
                     <span className="break-words text-left text-sm font-medium text-gray-700 sm:text-right">
                       {profile.educationLevel}
                     </span>
-                  </div>
+                  </div>}
 
-                  <div className="flex flex-col gap-3 rounded-2xl bg-gray-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  {profile.serviceCategory !== "cleaning" && <div className="flex flex-col gap-3 rounded-2xl bg-gray-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex min-w-0 items-center gap-3">
                       <FiBookOpen className="text-gray-400" />
                       <span className="text-sm font-medium text-gray-500">
@@ -585,7 +653,7 @@ const Page = () => {
                     <span className="break-words text-left text-sm font-medium text-gray-700 sm:text-right">
                       {profile.educationDetails}
                     </span>
-                  </div>
+                  </div>}
 
                   <div className="flex flex-col gap-3 rounded-2xl bg-gray-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex min-w-0 items-center gap-3">
@@ -625,7 +693,7 @@ const Page = () => {
 
                   <div>
                     <h3 className="text-xl font-semibold text-gray-800">
-                      I&apos;m comfortable with
+                      {profile.serviceCategory === "cleaning" ? "Premises and settings" : "I&apos;m comfortable with"}
                     </h3>
 
                     <div className="mt-4 rounded-2xl bg-gray-50 p-4">
@@ -775,6 +843,43 @@ const Page = () => {
                   </div>
                 </div>
               </div>
+
+              {profile.serviceCategory === "cleaning" && profile.workPhotos?.length > 0 && (
+                <div className="profile-card-animate border-b border-gray-200 py-6">
+                  <h3 className="text-xl font-semibold text-gray-800">Past Work & Project Photos</h3>
+                  <p className="mt-1 text-sm text-gray-500">Examples of past cleaning jobs, premises, and before/after photos provided by this cleaner.</p>
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                    {profile.workPhotos.map((photo, idx) => (
+                      <a
+                        key={idx}
+                        href={photo}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group relative aspect-4/3 overflow-hidden rounded-xl border border-gray-200 bg-gray-100 shadow-xs transition hover:shadow-md"
+                      >
+                        <img
+                          src={photo}
+                          alt={`Work sample ${idx + 1}`}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          loading="lazy"
+                        />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {profile.serviceCategory === "cleaning" && <div className="profile-card-animate border-b border-gray-200 py-6">
+                <h3 className="text-xl font-semibold text-gray-800">Client reviews</h3>
+                {profile.reviews.length ? <div className="mt-4 space-y-3">
+                  <p className="text-sm font-medium text-gray-600">Average rating: {profile.averageRating?.toFixed(1)} / 5 ({profile.reviews.length} review{profile.reviews.length === 1 ? "" : "s"})</p>
+                  {profile.reviews.map((review, index) => <article key={review._id || index} className="rounded-xl bg-gray-50 p-4">
+                    <p className="font-semibold text-amber-600">{review.rating} / 5</p>
+                    <p className="mt-1 text-sm leading-6 text-gray-700">{review.review}</p>
+                    <time className="mt-2 block text-xs text-gray-400">{new Date(review.createdAt).toLocaleDateString("en-GB")}</time>
+                  </article>)}
+                </div> : <p className="mt-2 text-sm text-gray-500">No client reviews yet.</p>}
+              </div>}
 
               <div className="profile-card-animate py-6">
                 <h3 className="text-xl font-semibold text-gray-800">
@@ -948,14 +1053,8 @@ const Page = () => {
             Platform Notice &amp; Safety Disclaimer
           </p>
           <p className="mb-2">
-            JungleZone is an online introduction platform that enables
-            parents/guardians and independent babysitters to discover and
-            connect with each other. JungleZone does not provide childcare
-            services, does not employ or supply babysitters, does not carry out
-            DBS or background checks, does not verify references or
-            qualifications, and does not supervise childcare arrangements. All
-            childcare arrangements or checks. Parents and providers agree
-            service details, rates and payments directly between themselves.
+            JungleZone is an online introduction platform. For this category it
+            helps clients and independent {profile.serviceCategory === "cleaning" ? "cleaning providers" : "babysitters"} discover and connect with each other. JungleZone does not provide services, employ or supervise providers, verify provider statements or documents, or guarantee work. Users agree service details and payments directly.
           </p>
           <p className="text-amber-800 font-medium">
             Parents and guardians are strongly encouraged to inspect original
