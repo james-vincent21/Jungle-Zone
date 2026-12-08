@@ -215,7 +215,7 @@ const ProfileDetailsStep = ({ onNext, onBack, formData, updateFormData }) => {
                     Past work photos & project samples (optional)
                   </label>
                   <p className="mt-1 text-xs text-gray-500">
-                    Upload photos of past cleaning work, commercial premises, or before/after examples.
+                    Upload photos of past home cleaning work or before/after examples.
                   </p>
                   <input
                     type="file"

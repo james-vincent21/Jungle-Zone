@@ -107,7 +107,7 @@ const SubscriptionSection = () => {
     return (
       <section className="min-h-[60vh] bg-gray-50 px-4 py-10 sm:px-6">
         <div className="mx-auto max-w-3xl rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">Commercial cleaning launch</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">Home cleaning launch</p>
           <h1 className="mt-2 text-2xl font-semibold text-gray-900">Your provider access is free</h1>
           <p className="mt-3 leading-7 text-gray-600">During launch, cleaning providers can create a profile, receive matching job alerts and reply to client requests without a subscription or lead fee. We will show any paid options before they begin.</p>
         </div>

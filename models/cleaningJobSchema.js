@@ -5,12 +5,14 @@ const cleaningJobSchema = new mongoose.Schema(
     client: { type: mongoose.Schema.Types.ObjectId, ref: "Parent", required: true, index: true },
     serviceType: {
       type: String,
-      enum: ["regular-office", "deep-cleaning", "kitchen-restaurant", "after-builders", "window-cleaning", "other"],
+      enum: ["regular-home", "deep-cleaning", "end-of-tenancy", "after-builders", "oven-cleaning", "carpet-upholstery", "window-cleaning", "other", "regular-office", "kitchen-restaurant"],
       required: true,
     },
     customServiceType: { type: String, default: "" },
     postcode: { type: String, required: true, trim: true, index: true },
-    premisesSize: { type: String, default: "" },
+    premisesSize: { type: String, default: "" }, // legacy free-text size
+    propertyType: { type: String, enum: ["house", "flat", "bungalow", "maisonette", "studio", "shared-house", null], default: null },
+    bedrooms: { type: String, enum: ["studio", "1", "2", "3", "4", "5+", null], default: null },
     frequency: { type: String, enum: ["one-off", "daily", "weekly", "fortnightly", "monthly"], required: true },
     startDate: { type: Date, default: null },
     budget: { type: Number, default: null },

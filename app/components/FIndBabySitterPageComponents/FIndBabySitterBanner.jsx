@@ -1,5 +1,5 @@
 const FIndBabySitterBanner = ({ category = "babysitting" }) => {
-  const labels = { babysitting: "Babysitters", cleaning: "Commercial Cleaners", cooking: "Cooks & Chefs" };
+  const labels = { babysitting: "Babysitters", cleaning: "Home Cleaners", cooking: "Cooks & Chefs" };
   const label = labels[category] || labels.babysitting;
   return (
     <section className="bg-brandColor/10 pt-36 pb-16 px-6 md:px-12 lg:px-24 text-center">
@@ -8,7 +8,7 @@ const FIndBabySitterBanner = ({ category = "babysitting" }) => {
       </h1>
       <p className="text-base md:text-lg text-gray-600 mb-6 max-w-2xl mx-auto">
         {category === "cleaning"
-          ? "Find independent cleaners for offices, shops, restaurants and other business premises. Browse providers or post a job for free during launch."
+          ? "Find independent cleaners for houses, flats and other homes. Browse providers or post a job for free during launch."
           : `Enter your UK postcode to discover independent ${label.toLowerCase()} in your area. Browse profiles and connect directly with providers.`}
       </p>
       <div className="max-w-3xl mx-auto p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 text-left leading-relaxed">

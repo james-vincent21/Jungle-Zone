@@ -6,6 +6,7 @@ import Builder from "@/models/builderSchema";
 import Labourer from "@/models/labourerSchema";
 import GoogleProvider from "next-auth/providers/google";
 import { resolveAuthAccount } from "@/app/lib/authAccountResolver";
+import { cookies } from "next/headers";
 
 export const authOptions = {
   providers: [
@@ -93,6 +94,16 @@ export const authOptions = {
       session.user.id = token.id;
       session.user.role = token.role;
       return session;
+    },
+  },
+  events: {
+    // A Google sign-in replaces any older password-login cookie, so the
+    // dashboard follows the account that just signed in (e.g. admin).
+    async signIn() {
+      try {
+        const store = await cookies();
+        if (store.get("token")) store.delete("token");
+      } catch {}
     },
   },
 };

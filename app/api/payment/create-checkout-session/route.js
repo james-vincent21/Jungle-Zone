@@ -85,7 +85,7 @@ export async function POST(req) {
     }
 
     if (normalizedRole === "babysitter" && userDoc.serviceCategory === "cleaning" && process.env.NEXT_PUBLIC_CLEANING_LAUNCH_FREE !== "false") {
-      return NextResponse.json({ error: "Commercial cleaning access is free during the launch period" }, { status: 403 });
+      return NextResponse.json({ error: "Home cleaning access is free during the launch period" }, { status: 403 });
     }
 
     const paidServiceCategory = normalizedRole === "babysitter"

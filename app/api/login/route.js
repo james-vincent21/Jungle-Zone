@@ -22,17 +22,34 @@ export async function POST(req) {
     await connectDB();
 
     const normalizedEmail = String(email).trim().toLowerCase();
+    // Match the stored email regardless of case or stray spaces.
+    const emailMatch = { email: new RegExp(`^\\s*${normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i") };
     const [parent, sitter, admin, builder, labourer] = await Promise.all([
-      parentSchema.findOne({ email }),
-      BabySitterRegistration.findOne({ email }),
-      adminSchema.findOne({ email }),
+      parentSchema.findOne(emailMatch),
+      BabySitterRegistration.findOne(emailMatch),
+      adminSchema.findOne(emailMatch),
       Builder.findOne({ email: normalizedEmail }),
       Labourer.findOne({ email: normalizedEmail }),
     ]);
 
-    const resolved = resolveAuthAccount({ parent, sitter, admin, builder, labourer, email });
+    const resolved = resolveAuthAccount({ parent, sitter, admin, builder, labourer, email: normalizedEmail });
     let account = resolved.account;
     let role = resolved.role;
+    let passwordChecked = false;
+
+    // Admin emails always sign in as admin. Admin records added from the panel
+    // have no password, so accept the password of another account on the same
+    // email (parent, provider, builder or labourer) and still open the admin panel.
+    if (role === "admin" && !account?.password) {
+      const withPassword = [sitter, parent, builder, labourer].find((doc) => doc?.password && doc.provider !== "google");
+      if (withPassword) {
+        if (!(await bcrypt.compare(password, withPassword.password))) {
+          return NextResponse.json({ message: "Invalid credentials" }, { status: 401 });
+        }
+        account = admin || withPassword;
+        passwordChecked = true;
+      }
+    }
 
     if (!account)
       return NextResponse.json(
@@ -56,7 +73,7 @@ export async function POST(req) {
       );
     }
 
-    if (!account.password || account.provider === "google") {
+    if (!passwordChecked && (!account.password || account.provider === "google")) {
       return NextResponse.json(
         {
           message:
@@ -66,7 +83,7 @@ export async function POST(req) {
       );
     }
 
-    const ok = await bcrypt.compare(password, account.password);
+    const ok = passwordChecked || (await bcrypt.compare(password, account.password));
 
     if (!ok)
       return NextResponse.json(
@@ -92,6 +109,11 @@ export async function POST(req) {
       },
       { status: 200 },
     );
+
+    // Drop any older Google session so it cannot override this login.
+    for (const name of ["next-auth.session-token", "__Secure-next-auth.session-token", "authjs.session-token", "__Secure-authjs.session-token"]) {
+      if (req.cookies.get(name)) res.cookies.set(name, "", { path: "/", maxAge: 0, secure: name.startsWith("__Secure-") });
+    }
 
     res.cookies.set("token", token, {
       httpOnly: true,

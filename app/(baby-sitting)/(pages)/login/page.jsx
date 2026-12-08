@@ -228,7 +228,7 @@ const LoginContent = () => {
               type="button"
               className={`h-12 w-full rounded-full text-white font-medium transition bg-black hover:bg-black/70 duration-200 flex justify-center items-center gap-3 cursor-pointer`}
               onClick={() =>
-                signIn("google", { callbackUrl: "/dashboard/parent" })
+                signIn("google", { callbackUrl: "/dashboard" })
               }
             >
               <Image

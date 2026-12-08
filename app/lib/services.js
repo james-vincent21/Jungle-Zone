@@ -12,8 +12,8 @@ export const services = [
   {
     slug: "cleaning",
     icon: SprayCan,
-    title: "Commercial Cleaning",
-    desc: "Find independent cleaners for offices, shops, restaurants and other business premises.",
+    title: "Home Cleaning",
+    desc: "Find independent cleaners for houses, flats and other homes.",
     href: "/cleaning-jobs",
   },
   {

@@ -129,7 +129,7 @@ const SearchBabySitter = ({ category = "babysitting" }) => {
     <section className="py-5">
       <div className="container">
         <h2 className="font-poppins text-3xl font-semibold capitalize text-gray-500 mb-5">
-          Find {category === "babysitting" ? "babysitters" : category === "cleaning" ? "commercial cleaners" : "cooks and chefs"}
+          Find {category === "babysitting" ? "babysitters" : category === "cleaning" ? "home cleaners" : "cooks and chefs"}
         </h2>
 
         <div className="flex flex-col lg:flex-row gap-6">

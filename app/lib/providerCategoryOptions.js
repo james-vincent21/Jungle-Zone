@@ -16,10 +16,11 @@ export const providerCategoryOptions = {
   cleaning: {
     label: "Cleaner",
     comfortableWithLabel: "Comfortable cleaning",
-    comfortableWithPlaceholder: "Select property or work types",
-    comfortableWith: ["Offices", "Shops and retail spaces", "Cafes and restaurants", "Clinics", "Gyms", "Buildings and communal areas", "Rented properties"],
-    skills: ["Regular office cleaning", "Deep cleaning", "Kitchen and restaurant cleaning", "After-builders cleaning", "Window cleaning", "Other commercial cleaning"],
-    preferences: ["One-off jobs", "Regular jobs", "Business clients", "Using client-supplied products", "Using my own products"],
+    comfortableWithPlaceholder: "Select property types",
+    // Personal (domestic) property only — no offices or commercial premises.
+    comfortableWith: ["Houses", "Flats and apartments", "Bungalows", "Maisonettes", "Studios", "Shared houses", "Homes with pets"],
+    skills: ["Regular home cleaning", "Deep cleaning", "End of tenancy cleaning", "After-builders cleaning", "Oven cleaning", "Carpet and upholstery cleaning", "Window cleaning", "Ironing and laundry"],
+    preferences: ["One-off jobs", "Regular jobs", "Using client-supplied products", "Using my own products"],
     declarations: [
       { label: "I say that I hold public liability insurance and can show it directly to clients.", required: false },
       { label: "I am responsible for applicable COSHH duties when handling cleaning chemicals.", required: true },

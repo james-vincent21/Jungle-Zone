@@ -7,7 +7,7 @@ import { Baby, ChefHat, HardHat, ShieldCheck, Sparkles, MessageCircle, MapPin } 
 // Rotating panel used on login and sign-up: one slide per service JungleZone offers.
 export const SHOWCASE = [
   { key: "babysitting", label: "Babysitting", line: "Trusted sitters and nannies near you", img: "/img/service-babysitting.jpg", Icon: Baby, tint: "from-emerald-900/80" },
-  { key: "cleaning", label: "Cleaning", line: "Home and office cleaners on your postcode", img: "/img/service-cleaning.jpg", Icon: Sparkles, tint: "from-sky-900/80" },
+  { key: "cleaning", label: "Cleaning", line: "Home cleaners for houses and flats near you", img: "/img/service-cleaning.jpg", Icon: Sparkles, tint: "from-sky-900/80" },
   { key: "cooking", label: "Cooking", line: "Home cooks and private chefs", img: "/img/service-cooking-home.jpg", Icon: ChefHat, tint: "from-orange-900/80" },
   { key: "labour", label: "Builders & Labour", line: "Skilled site workers by trade and day rate", img: "/img/service-labour.jpg", Icon: HardHat, tint: "from-amber-900/80" },
 ];

@@ -22,6 +22,12 @@ export async function middleware(req) {
     }
   }
 
+  // Both a password-login cookie and a Google session: the newest sign-in wins,
+  // so an admin signing in is not held back by an older parent session.
+  if (user && nextAuthToken?.role && (nextAuthToken.iat || 0) > (user.iat || 0)) {
+    user = null;
+  }
+
   if (!user && nextAuthToken) {
     user = {
       id: nextAuthToken.sub,

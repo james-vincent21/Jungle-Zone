@@ -7,18 +7,9 @@ import { useAuth } from "@/app/context/AuthContext";
 import { normalizeRole } from "@/app/lib/roleUtils";
 import { offersCategory } from "@/app/lib/providerServices";
 import { toast } from "sonner";
+import { CLEANING_SERVICE_TYPES as serviceTypes, CLEANING_FREQUENCIES as frequencies, PROPERTY_TYPES, BEDROOM_OPTIONS, labelFor } from "@/app/lib/cleaningOptions";
 
-const serviceTypes = [
-  ["regular-office", "Regular office cleaning"],
-  ["deep-cleaning", "Deep cleaning"],
-  ["kitchen-restaurant", "Kitchen and restaurant cleaning"],
-  ["after-builders", "After-builders cleaning"],
-  ["window-cleaning", "Window cleaning"],
-  ["other", "Other"],
-];
-const frequencies = [["one-off", "One-off"], ["daily", "Daily"], ["weekly", "Weekly"], ["fortnightly", "Fortnightly"], ["monthly", "Monthly"]];
-
-const initialForm = { serviceType: "regular-office", customServiceType: "", postcode: "", premisesSize: "", frequency: "one-off", startDate: "", budget: "", description: "" };
+const initialForm = { serviceType: "regular-home", customServiceType: "", postcode: "", propertyType: "", bedrooms: "", frequency: "one-off", startDate: "", budget: "", description: "" };
 
 export default function CleaningJobsPage() {
   const { isLoggedIn, user } = useAuth();
@@ -138,8 +129,8 @@ export default function CleaningJobsPage() {
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_390px]">
             <div>
               <div className="mb-7 rounded-3xl bg-[#174c31] px-7 py-10 text-white sm:px-10">
-                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-200">Commercial cleaning</p>
-                <h1 className="mt-3 max-w-2xl font-poppins text-3xl font-semibold sm:text-4xl">Find the right cleaner for your business</h1>
+                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-200">Home cleaning</p>
+                <h1 className="mt-3 max-w-2xl font-poppins text-3xl font-semibold sm:text-4xl">Find the right cleaner for your home</h1>
                 <p className="mt-4 max-w-2xl leading-7 text-white/80">Post a cleaning job or browse independent local providers. Discuss the work and payment directly with the provider you choose.</p>
                 <div className="mt-6 flex flex-wrap gap-3">
                   <Link href="/babysitters?category=cleaning" className="inline-flex rounded-full bg-white px-5 py-3 text-sm font-semibold text-[#174c31]">Browse cleaner profiles</Link>
@@ -159,15 +150,15 @@ export default function CleaningJobsPage() {
                   <article key={job._id} className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-brandColor">{serviceTypes.find(([value]) => value === job.serviceType)?.[1] || job.customServiceType || "Cleaning job"}</p>
-                        <h2 className="mt-1 text-xl font-semibold text-gray-900">{job.postcode} <span className="font-normal text-gray-500">· {frequencies.find(([value]) => value === job.frequency)?.[1]}</span></h2>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-brandColor">{(job.serviceType === "other" && job.customServiceType) || labelFor(serviceTypes, job.serviceType) || "Cleaning job"}</p>
+                        <h2 className="mt-1 text-xl font-semibold text-gray-900">{job.postcode} <span className="font-normal text-gray-500">· {labelFor(frequencies, job.frequency)}</span></h2>
                       </div>
                       <div className="text-right text-sm text-gray-500">
                         <p>{job.budget ? `Budget up to £${job.budget}` : "Budget: quote requested"}</p>
                         <p>{job.responseCount} response{job.responseCount === 1 ? "" : "s"}</p>
                       </div>
                     </div>
-                    {job.premisesSize && <p className="mt-3 text-sm text-gray-600">Premises: {job.premisesSize}</p>}
+                    {job.propertyType ? <p className="mt-3 text-sm text-gray-600">Property: {labelFor(PROPERTY_TYPES, job.propertyType)}{job.bedrooms && ` · ${labelFor(BEDROOM_OPTIONS, job.bedrooms)}`}</p> : job.premisesSize && <p className="mt-3 text-sm text-gray-600">Size: {job.premisesSize}</p>}
                     {job.startDate && <p className="mt-1 text-sm text-gray-600">Preferred start: {new Date(job.startDate).toLocaleDateString("en-GB")}</p>}
                     <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-700">{job.description}</p>
 
@@ -205,15 +196,16 @@ export default function CleaningJobsPage() {
                 <label className="block text-sm font-medium text-gray-700">Type of cleaning<select value={form.serviceType} onChange={(event) => updateForm("serviceType", event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-gray-200 px-3">{serviceTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 {form.serviceType === "other" && <input value={form.customServiceType} onChange={(event) => updateForm("customServiceType", event.target.value)} placeholder="Describe the cleaning service" className="min-h-11 w-full rounded-xl border border-gray-200 px-3" required />}
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="block text-sm font-medium text-gray-700">Postcode<input value={form.postcode} onChange={(event) => updateForm("postcode", event.target.value)} placeholder="e.g. E14 7FU" className="mt-1 min-h-11 w-full rounded-xl border border-gray-200 px-3" required /></label>
-                  <label className="block text-sm font-medium text-gray-700">Premises size<input value={form.premisesSize} onChange={(event) => updateForm("premisesSize", event.target.value)} placeholder="e.g. 1,500 sq ft" className="mt-1 min-h-11 w-full rounded-xl border border-gray-200 px-3" /></label>
+                  <label className="block text-sm font-medium text-gray-700">Property type<select value={form.propertyType} onChange={(event) => updateForm("propertyType", event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-gray-200 px-3" required><option value="" disabled>Select</option>{PROPERTY_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                  <label className="block text-sm font-medium text-gray-700">Bedrooms<select value={form.bedrooms} onChange={(event) => updateForm("bedrooms", event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-gray-200 px-3" required><option value="" disabled>Select</option>{BEDROOM_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 </div>
+                <label className="block text-sm font-medium text-gray-700">Postcode<input value={form.postcode} onChange={(event) => updateForm("postcode", event.target.value)} placeholder="e.g. E14 7FU" className="mt-1 min-h-11 w-full rounded-xl border border-gray-200 px-3" required /></label>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-sm font-medium text-gray-700">Frequency<select value={form.frequency} onChange={(event) => updateForm("frequency", event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-gray-200 px-3">{frequencies.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                   <label className="block text-sm font-medium text-gray-700">Budget (£)<input type="number" min="0" max="100000" value={form.budget} onChange={(event) => updateForm("budget", event.target.value)} placeholder="Optional" className="mt-1 min-h-11 w-full rounded-xl border border-gray-200 px-3" /></label>
                 </div>
                 <label className="block text-sm font-medium text-gray-700">Preferred start date<input type="date" value={form.startDate} onChange={(event) => updateForm("startDate", event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-gray-200 px-3" /></label>
-                <label className="block text-sm font-medium text-gray-700">Job details<textarea minLength={20} maxLength={3000} required value={form.description} onChange={(event) => updateForm("description", event.target.value)} placeholder="Describe the areas to clean, approximate schedule, access details and any requirements." rows={4} className="mt-1 w-full rounded-xl border border-gray-200 p-3" /></label>
+                <label className="block text-sm font-medium text-gray-700">Job details<textarea minLength={20} maxLength={3000} required value={form.description} onChange={(event) => updateForm("description", event.target.value)} placeholder="Describe the rooms to clean, bathrooms, pets, approximate schedule and any requirements." rows={4} className="mt-1 w-full rounded-xl border border-gray-200 p-3" /></label>
                 <p className="text-xs leading-5 text-gray-500">Your job description is visible to visitors. Do not include private contact details. You will arrange final details and payment directly with your chosen provider.</p>
                 {!isLoggedIn && <p className="text-sm text-gray-500">Need an account? <Link href="/register-parent" className="font-semibold text-brandColor underline">Create a free client account</Link> to post a job.</p>}
                 {isLoggedIn && !canPostJobs && <p className="text-sm text-gray-500">Job posts are available to client accounts.</p>}

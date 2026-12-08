@@ -5,9 +5,12 @@ import Parent from "@/models/parentSchema";
 import BabySitterRegistration from "@/models/BabySitterRegistrationSchema";
 import { getAuthenticatedUser } from "@/middleware/auth";
 import { sendEmail } from "@/app/lib/mailer";
+import { CLEANING_SERVICE_TYPES, CLEANING_FREQUENCIES, PROPERTY_TYPES, BEDROOM_OPTIONS, labelFor, values } from "@/app/lib/cleaningOptions";
 
-const serviceTypes = ["regular-office", "deep-cleaning", "kitchen-restaurant", "after-builders", "window-cleaning", "other"];
-const frequencies = ["one-off", "daily", "weekly", "fortnightly", "monthly"];
+const serviceTypes = values(CLEANING_SERVICE_TYPES);
+const frequencies = values(CLEANING_FREQUENCIES);
+const propertyTypes = values(PROPERTY_TYPES);
+const bedroomOptions = values(BEDROOM_OPTIONS);
 const escapeHtml = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
 export async function GET(req) {
@@ -26,7 +29,7 @@ export async function GET(req) {
     }
     const jobs = await CleaningJob.find(filter)
       .populate("responses.provider", "fullName companyName location zipCode hourlyRate profilePhoto")
-      .select("client serviceType customServiceType postcode premisesSize frequency startDate budget description status responses createdAt")
+      .select("client serviceType customServiceType postcode premisesSize propertyType bedrooms frequency startDate budget description status responses createdAt")
       .sort({ createdAt: -1 }).limit(50).lean();
     const data = jobs.map(({ responses = [], client, ...job }) => ({
       ...job,
@@ -55,6 +58,11 @@ export async function POST(req) {
     if (!serviceTypes.includes(serviceType) || !frequencies.includes(frequency) || !postcode || !description || (serviceType === "other" && !customServiceType)) {
       return NextResponse.json({ error: "Complete the required job details" }, { status: 400 });
     }
+    const propertyType = String(body.propertyType || "");
+    const bedrooms = String(body.bedrooms || "");
+    if (!propertyTypes.includes(propertyType) || !bedroomOptions.includes(bedrooms)) {
+      return NextResponse.json({ error: "Choose the property type and number of bedrooms" }, { status: 400 });
+    }
     if (!/^[a-zA-Z0-9\s]+$/.test(postcode) || description.length < 20 || description.length > 3000) {
       return NextResponse.json({ error: "Check the postcode and job description (20–3000 characters)" }, { status: 400 });
     }
@@ -72,7 +80,8 @@ export async function POST(req) {
       serviceType,
       customServiceType,
       postcode,
-      premisesSize: String(body.premisesSize || "").trim().slice(0, 120),
+      propertyType,
+      bedrooms,
       frequency,
       startDate,
       budget,
@@ -81,11 +90,14 @@ export async function POST(req) {
 
     const normalizedPostcode = postcode.replace(/\s+/g, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const regex = new RegExp(`^${normalizedPostcode.split("").join("\\s*")}\\s*$`, "i");
+    // Match cleaners listing this skill (older profiles used "Regular office cleaning").
     const skillForService = {
-      "regular-office": "regular office cleaning",
+      "regular-home": "regular (home|office) cleaning",
       "deep-cleaning": "deep cleaning",
-      "kitchen-restaurant": "kitchen and restaurant cleaning",
+      "end-of-tenancy": "end of tenancy",
       "after-builders": "after-builders cleaning",
+      "oven-cleaning": "oven cleaning",
+      "carpet-upholstery": "carpet",
       "window-cleaning": "window cleaning",
     }[serviceType];
     // Cleaning as the main service, or as an approved added service.
@@ -98,13 +110,14 @@ export async function POST(req) {
         { additionalServices: { $elemMatch: { category: "cleaning", status: "approved", ...skillCond } } },
       ],
     }).select("email fullName").lean();
-    const serviceLabel = serviceType === "other" ? customServiceType : serviceType.replaceAll("-", " ");
+    const serviceLabel = serviceType === "other" ? customServiceType : labelFor(CLEANING_SERVICE_TYPES, serviceType).toLowerCase();
+    const propertyLabel = `${labelFor(BEDROOM_OPTIONS, bedrooms)} ${labelFor(PROPERTY_TYPES, propertyType).toLowerCase()}`;
     const safeDescription = escapeHtml(description);
     const notifications = await Promise.allSettled(providers.map((provider) => sendEmail({
       to: provider.email,
-      subject: "A commercial cleaning job near you on JungleZone",
-      text: `A ${serviceLabel} job has been posted near ${postcode}. Sign in to JungleZone to review it and reply.`,
-      html: `<p>Hello ${escapeHtml(provider.fullName)},</p><p>A commercial cleaning job for <strong>${escapeHtml(serviceLabel)}</strong> has been posted near ${escapeHtml(postcode)}.</p><p>${safeDescription}</p><p>Sign in to JungleZone to review and respond. The client and provider will arrange service details and payment directly.</p>`,
+      subject: "A home cleaning job near you on JungleZone",
+      text: `A ${serviceLabel} job (${propertyLabel}) has been posted near ${postcode}. Sign in to JungleZone to review it and reply.`,
+      html: `<p>Hello ${escapeHtml(provider.fullName)},</p><p>A home cleaning job for <strong>${escapeHtml(serviceLabel)}</strong> (${escapeHtml(propertyLabel)}) has been posted near ${escapeHtml(postcode)}.</p><p>${safeDescription}</p><p>Sign in to JungleZone to review and respond. The client and provider will arrange service details and payment directly.</p>`,
     })));
     const notificationsSent = notifications.filter((result) => result.status === "fulfilled").length;
     return NextResponse.json({ message: "Job posted", job: { id: job.id, notificationsSent } }, { status: 201 });
