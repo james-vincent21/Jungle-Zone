@@ -5,12 +5,16 @@ import parentSchema from "@/models/parentSchema";
 import { verifyAdmin } from "../auth";
 import { sendEmail } from "@/app/lib/mailer";
 import { adminAddedEmail } from "@/app/lib/emailTemplates";
+import { isSuperAdminEmail } from "@/app/lib/superAdmin";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   try {
-    await verifyAdmin();
+    const viewer = await verifyAdmin();
+    if (!isSuperAdminEmail(viewer.email)) {
+      return Response.json({ error: "Only the super admin can add admins" }, { status: 403 });
+    }
     await connectDB();
 
     const { email } = await req.json();

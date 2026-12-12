@@ -1,14 +1,14 @@
 import { normalizeRole } from "./roleUtils.js";
+import { SUPER_ADMIN_EMAIL } from "./superAdmin.js";
 
 const getConfiguredAdminEmails = () => {
-  const fromEnv = String(
-    process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || "",
-  )
+  // Other admins come from the admins collection, so they can be removed.
+  const fromEnv = String(process.env.ADMIN_EMAILS || "")
     .split(/[\s,]+/)
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean);
 
-  return Array.from(new Set(["xavierjames701@gmail.com", ...fromEnv]));
+  return Array.from(new Set([SUPER_ADMIN_EMAIL, ...fromEnv]));
 };
 
 export const isConfiguredAdminEmail = (email) => {

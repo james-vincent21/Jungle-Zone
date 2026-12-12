@@ -6,6 +6,7 @@ import { toast } from "sonner";
 const AllAdmins = () => {
   const [admins, setAdmins] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [canManage, setCanManage] = useState(false);
 
   useEffect(() => {
     const fetchAdmins = async () => {
@@ -14,6 +15,7 @@ const AllAdmins = () => {
         const res = await fetch("/api/admin/admins", { cache: "no-store" });
         const data = await res.json();
         setAdmins(data.admins || []);
+        setCanManage(Boolean(data.viewerIsSuperAdmin));
       } catch (error) {
         toast.error(error.message || "Failed to fetch admins");
       } finally {
@@ -40,7 +42,8 @@ const AllAdmins = () => {
 
   return (
     <div className="bg-white p-4 sm:p-6 rounded-xl border">
-      <h2 className="font-semibold mb-4">All Admins</h2>
+      <h2 className="font-semibold mb-1">All Admins</h2>
+      <p className="mb-4 text-xs text-gray-500">{canManage ? "As super admin you can add and remove admins." : "Only the super admin can add or remove admins."}</p>
 
       {loading ? (
         <p className="text-gray-500">Loading...</p>
@@ -80,7 +83,7 @@ const AllAdmins = () => {
                     <td>
                       <button
                         onClick={() => handleRemove(a._id)}
-                        disabled={a.isSuperAdmin}
+                        disabled={a.isSuperAdmin || !canManage}
                         className="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         Remove
@@ -113,7 +116,7 @@ const AllAdmins = () => {
                 </div>
                 <button
                   onClick={() => handleRemove(a._id)}
-                  disabled={a.isSuperAdmin}
+                  disabled={a.isSuperAdmin || !canManage}
                   className="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed w-full"
                 >
                   Remove

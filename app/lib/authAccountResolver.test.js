@@ -29,7 +29,7 @@ test("treats a configured admin email as admin even without an admin record", ()
     parent: { role: "parent", fullName: "Parent User" },
     sitter: null,
     admin: null,
-    email: "xavierjames701@gmail.com",
+    email: "jahedmiah69@gmail.com",
   });
 
   assert.equal(result.role, "admin");

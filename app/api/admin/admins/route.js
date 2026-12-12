@@ -1,18 +1,13 @@
 import { connectDB } from "@/config/db";
 import adminSchema from "@/models/adminSchema";
 import { verifyAdmin } from "../auth";
+import { isSuperAdminEmail } from "@/app/lib/superAdmin";
 
 export const dynamic = "force-dynamic";
 
-const SUPER_ADMIN_EMAIL = (
-  process.env.SUPER_ADMIN_EMAIL || "xavierjames701@gmail.com"
-)
-  .trim()
-  .toLowerCase();
-
 export async function GET(req) {
   try {
-    await verifyAdmin();
+    const viewer = await verifyAdmin();
     await connectDB();
 
     const admins = await adminSchema
@@ -22,13 +17,12 @@ export async function GET(req) {
 
     const adminsWithRole = admins.map((a) => {
       const obj = a.toObject();
-      obj.isSuperAdmin =
-        obj.email.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+      obj.isSuperAdmin = isSuperAdminEmail(obj.email);
       return obj;
     });
 
     return Response.json(
-      { admins: adminsWithRole },
+      { admins: adminsWithRole, viewerIsSuperAdmin: isSuperAdminEmail(viewer.email) },
       {
         headers: {
           "Cache-Control":
@@ -49,6 +43,9 @@ export async function GET(req) {
 export async function DELETE(req) {
   try {
     const admin = await verifyAdmin();
+    if (!isSuperAdminEmail(admin.email)) {
+      return Response.json({ error: "Only the super admin can remove admins" }, { status: 403 });
+    }
     await connectDB();
 
     const { searchParams } = new URL(req.url);
@@ -63,7 +60,7 @@ export async function DELETE(req) {
       return Response.json({ error: "Admin not found" }, { status: 404 });
     }
 
-    if (target.email.trim().toLowerCase() === SUPER_ADMIN_EMAIL) {
+    if (isSuperAdminEmail(target.email)) {
       return Response.json(
         { error: "The super admin cannot be removed" },
         { status: 403 },
